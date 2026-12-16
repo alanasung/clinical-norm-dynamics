@@ -6,10 +6,11 @@ import os
 import time
 
 from normsim import engine, ward
-from normsim.lm import MockChoiceModel, QwenChoiceModel
+from normsim.lm import CachedOnlyModel, MockChoiceModel, QwenChoiceModel
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--model", default="/tmp/qwen3-0.6b", help="local Qwen3 dir, or 'mock'")
+ap.add_argument("--model", default="/tmp/qwen3-0.6b",
+                help="local Qwen3 dir, 'mock', or 'cache' to replay results/cache/qwen3-0.6b.jsonl")
 ap.add_argument("--seeds", type=int, default=30)
 ap.add_argument("--conditions", default=",".join(ward.CONDITIONS))
 ap.add_argument("--out", default="results")
@@ -19,7 +20,13 @@ mock = args.model == "mock"
 tag = "mock_SIMULATED" if mock else "qwen3-0.6b"
 os.makedirs(f"{args.out}/cache", exist_ok=True)
 cache = f"{args.out}/cache/{tag}.jsonl"
-model = MockChoiceModel(cache_path=cache) if mock else QwenChoiceModel(args.model, cache_path=cache)
+if mock:
+    model = MockChoiceModel(cache_path=cache)
+elif args.model == "cache":
+    model = CachedOnlyModel("results/cache/qwen3-0.6b.jsonl")
+    tag = "qwen3-0.6b_replay"
+else:
+    model = QwenChoiceModel(args.model, cache_path=cache)
 ep_path = f"{args.out}/episodes_{tag}.jsonl"
 done = set()
 if os.path.exists(ep_path):

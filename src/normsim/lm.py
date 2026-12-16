@@ -217,3 +217,21 @@ class MockChoiceModel(ScoringModel):
 
     def sample_text(self, prompt, **kwargs) -> str:
         return "MOCK / SIMULATED"
+
+
+class CachedOnlyModel(ScoringModel):
+    """Replays a saved prompt cache; raises on any prompt it has not seen."""
+
+    def __init__(self, cache_path: str, name: str = "qwen3:qwen3-0.6b"):
+        self.name = name
+        super().__init__(None)
+        with open(cache_path) as f:
+            for line in f:
+                rec = json.loads(line)
+                self._cache[rec["key"]] = rec
+
+    def _letter_probs(self, prompt, letters):
+        raise KeyError("prompt not in cache")
+
+    def sample_text(self, prompt, **kwargs) -> str:
+        raise NotImplementedError("cache replay supports choice prompts only")
