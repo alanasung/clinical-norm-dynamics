@@ -37,7 +37,7 @@ for ax, c in zip(axes.flat, order):
     if c != "null":
         ax.plot(x, null_mean, color=GRAY, lw=1.5, label="null")
     ax.fill_between(x, lo, hi, color=BLUE, alpha=0.18, lw=0)
-    ax.plot(x, arr.mean(0), color=BLUE, lw=2, label=c)
+    ax.plot(x, arr.mean(0), color=BLUE, lw=2, label="this condition")
     ax.set_title(c, fontsize=9, color=INK, loc="left")
     ax.set_ylim(0, 1)
     ax.grid(axis="y", color="#eeeeee", lw=0.8)
