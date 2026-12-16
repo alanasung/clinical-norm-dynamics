@@ -103,3 +103,24 @@ def response_function(cache_path: str) -> list[dict]:
             mem = "".join(classify_obs(o) for o in obs)
             rows.append({"agent": name, "text": text, "memory": mem, "p_check": rec["p"][0]})
     return rows
+
+
+def mean_field_map(p_by_k, x):
+    """Expected next checking share if each agent remembers 3 draws from a population checking at x."""
+    from math import comb
+
+    n = len(p_by_k) - 1
+    return sum(comb(n, k) * x**k * (1 - x) ** (n - k) * p_by_k[k] for k in range(n + 1))
+
+
+def fixed_points(p_by_k, grid: int = 10_001) -> list[tuple[float, str]]:
+    xs = np.linspace(0, 1, grid)
+    g = np.array([mean_field_map(p_by_k, x) for x in xs]) - xs
+    out = []
+    for i in range(grid - 1):
+        if g[i] == 0 or g[i] * g[i + 1] < 0:
+            x0 = xs[i] - g[i] * (xs[i + 1] - xs[i]) / (g[i + 1] - g[i])
+            out.append((float(x0), "stable" if g[i] > g[i + 1] else "unstable"))
+    if g[-1] == 0:
+        out.append((1.0, "stable" if g[-2] > 0 else "unstable"))
+    return out

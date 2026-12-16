@@ -81,3 +81,12 @@ def test_response_function_parses_cache(tmp_path):
     assert any("L" in r["memory"] for r in rows)
     assert all(r["agent"] in ward.PERSONAS for r in rows)
     json.dumps(rows)
+
+
+def test_mean_field_fixed_points():
+    assert analysis.mean_field_map([0, 0, 1, 1], 1.0) == 1.0
+    fps = analysis.fixed_points([0.0, 0.0, 1.0, 1.0])
+    assert [s for _, s in fps] == ["stable", "unstable", "stable"]
+    assert abs(fps[1][0] - 0.5) < 1e-3
+    one = analysis.fixed_points([0.26, 0.44, 0.80, 0.95])
+    assert len(one) == 1 and one[0][1] == "stable"
