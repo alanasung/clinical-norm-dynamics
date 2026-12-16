@@ -1,0 +1,20 @@
+[project]
+name = "normsim"
+version = "0.1.0"
+description = "Generative-agent model of a ward norm about checking AI scribe drafts"
+requires-python = ">=3.12"
+dependencies = ["gdm-concordia==2.4.0", "numpy", "matplotlib"]
+
+[project.optional-dependencies]
+llm = ["torch", "transformers>=4.51"]
+test = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
