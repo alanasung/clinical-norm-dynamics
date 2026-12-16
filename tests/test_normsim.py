@@ -90,3 +90,17 @@ def test_mean_field_fixed_points():
     assert abs(fps[1][0] - 0.5) < 1e-3
     one = analysis.fixed_points([0.26, 0.44, 0.80, 0.95])
     assert len(one) == 1 and one[0][1] == "stable"
+
+
+def test_saved_run_replays_from_cache():
+    from pathlib import Path
+
+    from normsim.lm import CachedOnlyModel
+
+    root = Path(__file__).resolve().parents[1] / "results"
+    saved = {(e["condition"], e["seed"]): e for e in
+             map(json.loads, open(root / "episodes_qwen3-0.6b.jsonl"))}
+    model = CachedOnlyModel(str(root / "cache" / "qwen3-0.6b.jsonl"))
+    ep = engine.run_episode(ward.CONDITIONS["sanction"], 7, model)
+    assert ep["checks"] == saved[("sanction", 7)]["checks"]
+    assert ep["expectation"] == saved[("sanction", 7)]["expectation"]
