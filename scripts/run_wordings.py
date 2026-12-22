@@ -13,7 +13,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--model", required=True, help="local model directory")
 ap.add_argument("--out", default="results/wordings")
 ap.add_argument("--threads", type=int, default=4)
-ap.add_argument("--batch", type=int, default=32)
+ap.add_argument("--batch", type=int, default=10)
+ap.add_argument("--half", action="store_true", help="first half of each bank (the 1.7B models)")
+ap.add_argument("--null-only", action="store_true", help="score only the null arm, for the W0 gate")
 args = ap.parse_args()
 
 tag = os.path.basename(os.path.normpath(args.model))
@@ -23,13 +25,21 @@ done = set()
 if os.path.exists(path):
     done = {(r["arm"], r["wording"], r["agent"], r["memory"]) for r in map(json.loads, open(path))}
 
+
+
+def bank(sentences):
+    return list(enumerate(sentences[: len(sentences) // 2] if args.half else sentences))
+
+
 jobs = [("null", 0, "", None)]
-jobs += [("neutral", i, s, None) for i, s in enumerate(wordings.NEUTRAL)]
-jobs += [("enforcement", i, s, None) for i, s in enumerate(wordings.ENFORCEMENT)]
+jobs += [("neutral", i, s, None) for i, s in bank(wordings.NEUTRAL)]
+jobs += [("enforcement", i, s, None) for i, s in bank(wordings.ENFORCEMENT)]
 jobs += [("parking", k, s, None) for k, s in wordings.PARKING.items()]
-for arm, bank in [("leader", wordings.LEADER), ("inert", wordings.LEADER_INERT),
+for arm, sentences in [("leader", wordings.LEADER), ("inert", wordings.LEADER_INERT),
                   ("reprimand", wordings.SANCTION)]:
-    jobs += [(arm, i, "", s) for i, s in enumerate(bank)]
+    jobs += [(arm, i, "", s) for i, s in bank(sentences)]
+if args.null_only:
+    jobs = jobs[:1]
 
 groups = defaultdict(list)
 for arm, wording, text, special in jobs:
@@ -43,16 +53,18 @@ for arm, wording, text, special in jobs:
 scorer = BatchChoiceScorer(args.model, threads=args.threads)
 total, n, t0 = sum(map(len, groups.values())), 0, time.time()
 with open(path, "a") as f:
-    for head, items in groups.items():
-        scores = scorer.score(head, [body for _, _, body in items], args.batch)
+    for items in groups.values():
+        scores = scorer.score([body for _, _, body in items], args.batch)
         got = defaultdict(dict)
-        for (key, flipped, _), (pa, pb) in zip(items, scores):
-            got[key][flipped] = (pa, pb)
+        for (key, flipped, _), score in zip(items, scores):
+            got[key][flipped] = score
         for key, by_order in got.items():
-            (a0, b0), (a1, b1) = by_order[0], by_order[1]
-            p = (a0 / (a0 + b0) + b1 / (a1 + b1)) / 2
             rec = dict(zip(("arm", "wording", "agent", "memory"), key))
-            f.write(json.dumps(rec | {"p_check": round(p, 5), "letter_mass": round((a0 + b0 + a1 + b1) / 2, 4)}) + "\n")
+            for readout in ("natural", "forced"):
+                (a0, b0), (a1, b1) = by_order[0][readout], by_order[1][readout]
+                rec[readout] = round((a0 / (a0 + b0) + b1 / (a1 + b1)) / 2, 5)
+                rec[f"{readout}_mass"] = round((a0 + b0 + a1 + b1) / 2, 5)
+            f.write(json.dumps(rec) + "\n")
         f.flush()
         n += len(items)
         print(f"{n}/{total} passes, {time.time() - t0:.0f}s", flush=True)

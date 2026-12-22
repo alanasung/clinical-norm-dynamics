@@ -191,10 +191,13 @@ class QwenChoiceModel(ScoringModel):
 
 
 class BatchChoiceScorer:
-    """Letter probabilities for many two-option prompts that share a prefix.
+    """Reply probabilities for many two-option prompts that share a prefix.
 
-    Suffixes are right-padded, which a causal model cannot see at the position
-    that is read.
+    Two readouts per prompt. "natural" is the probability that the reply opens
+    with the option, as "a", "(a" or "(" then "a", whichever way the tokenizer
+    splits it. "forced" is QwenChoiceModel's readout: a "(" is prefilled and
+    only the next token is read. Suffixes are right-padded, which a causal
+    model cannot see at the positions that are read.
     """
 
     def __init__(self, path: str, threads: int = 4, dtype: str = "bfloat16"):
@@ -205,18 +208,24 @@ class BatchChoiceScorer:
         self._torch = torch
         self.tok = AutoTokenizer.from_pretrained(path)
         self.model = AutoModelForCausalLM.from_pretrained(path, dtype=getattr(torch, dtype)).eval()
-        self.letter_ids = [self.tok.encode(l, add_special_tokens=False)[0] for l in "ab"]
+        self.letter = [self._single(l) for l in "ab"]
+        self.joined = [self._single(f"({l}") for l in "ab"]
+        self.paren = self._single("(")
+
+    def _single(self, text: str) -> int | None:
+        ids = self.tok.encode(text, add_special_tokens=False)
+        return ids[0] if len(ids) == 1 else None
 
     def _chat(self, body: str) -> str:
         return self.tok.apply_chat_template(
             [{"role": "user", "content": body + "Answer with the letter only."}], tokenize=False,
-            add_generation_prompt=True, enable_thinking=False) + "("
+            add_generation_prompt=True, enable_thinking=False)
 
-    def score(self, head: str, bodies: Sequence[str], batch: int = 32) -> list[tuple[float, float]]:
+    def score(self, bodies: Sequence[str], batch: int = 32) -> list[dict[str, tuple[float, float]]]:
         torch = self._torch
-        ids = [self.tok(self._chat(b)).input_ids for b in bodies]
+        ids = [self.tok(self._chat(b), add_special_tokens=False).input_ids + [self.paren] for b in bodies]
         n = min(len(os.path.commonprefix([ids[0], i])) for i in ids)
-        n = min(n, min(map(len, ids)) - 1)
+        n = min(n, min(map(len, ids)) - 2)
         out: list[Any] = [None] * len(ids)
         order = sorted(range(len(ids)), key=lambda i: len(ids[i]))
         with torch.inference_mode():
@@ -230,10 +239,15 @@ class BatchChoiceScorer:
                 cache = copy.deepcopy(prefix)
                 cache.batch_repeat_interleave(len(idx))
                 hidden = self.model.model(x, past_key_values=cache, use_cache=True).last_hidden_state
-                logits = self.model.lm_head(hidden[torch.arange(len(idx)), last]).float()
-                probs = torch.softmax(logits, -1)[:, self.letter_ids].tolist()
-                for i, p in zip(idx, probs):
-                    out[i] = tuple(p)
+                rows = torch.arange(len(idx))
+                first = torch.softmax(self.model.lm_head(hidden[rows, last - 1]).float(), -1)
+                after = torch.softmax(self.model.lm_head(hidden[rows, last]).float(), -1)
+                forced = after[:, self.letter]
+                natural = first[:, self.letter] + first[:, [self.paren]] * forced
+                if None not in self.joined:
+                    natural = natural + first[:, self.joined]
+                for i, nat, frc in zip(idx, natural.tolist(), forced.tolist()):
+                    out[i] = {"natural": tuple(nat), "forced": tuple(frc)}
         return out
 
 
