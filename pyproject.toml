@@ -3,7 +3,7 @@ name = "normsim"
 version = "0.1.0"
 description = "Generative-agent model of a ward norm about checking AI scribe drafts"
 requires-python = ">=3.12"
-dependencies = ["gdm-concordia==2.4.0", "numpy", "matplotlib"]
+dependencies = ["gdm-concordia==2.4.0", "numpy", "scipy", "matplotlib"]
 
 [project.optional-dependencies]
 llm = ["torch", "transformers>=4.51"]

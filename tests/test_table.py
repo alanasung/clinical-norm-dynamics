@@ -43,3 +43,12 @@ def test_neutral_bank_avoids_outcome_words():
     for s in wordings.NEUTRAL:
         assert not [b for b in banned if b in s.lower()], s
     assert len(set(wordings.NEUTRAL)) == 24
+
+
+def test_permutation_and_t_interval():
+    same = analysis.permutation_p(np.arange(8), np.arange(8), n_perm=2000)
+    apart = analysis.permutation_p(np.arange(8), np.arange(8) + 20, n_perm=5000)
+    assert same == 1.0 and apart < 0.01
+    m, lo, hi = analysis.t_interval([1.0, 2.0, 3.0])
+    assert m == pytest.approx(2.0) and hi - m == pytest.approx(4.303 / 3 ** 0.5, rel=1e-3)
+    assert lo == pytest.approx(2 * m - hi)
