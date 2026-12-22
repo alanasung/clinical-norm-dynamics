@@ -1,7 +1,8 @@
-"""Concordia LanguageModel backends: a local Qwen3 scorer and a mock."""
+"""Concordia LanguageModel backends (a local Qwen3 scorer and a mock) and a batch scorer."""
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -187,6 +188,53 @@ class QwenChoiceModel(ScoringModel):
         for t in terminators:
             result = result.split(t)[0]
         return result
+
+
+class BatchChoiceScorer:
+    """Letter probabilities for many two-option prompts that share a prefix.
+
+    Suffixes are right-padded, which a causal model cannot see at the position
+    that is read.
+    """
+
+    def __init__(self, path: str, threads: int = 4, dtype: str = "bfloat16"):
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        torch.set_num_threads(threads)
+        self._torch = torch
+        self.tok = AutoTokenizer.from_pretrained(path)
+        self.model = AutoModelForCausalLM.from_pretrained(path, dtype=getattr(torch, dtype)).eval()
+        self.letter_ids = [self.tok.encode(l, add_special_tokens=False)[0] for l in "ab"]
+
+    def _chat(self, body: str) -> str:
+        return self.tok.apply_chat_template(
+            [{"role": "user", "content": body + "Answer with the letter only."}], tokenize=False,
+            add_generation_prompt=True, enable_thinking=False) + "("
+
+    def score(self, head: str, bodies: Sequence[str], batch: int = 32) -> list[tuple[float, float]]:
+        torch = self._torch
+        ids = [self.tok(self._chat(b)).input_ids for b in bodies]
+        n = min(len(os.path.commonprefix([ids[0], i])) for i in ids)
+        n = min(n, min(map(len, ids)) - 1)
+        out: list[Any] = [None] * len(ids)
+        order = sorted(range(len(ids)), key=lambda i: len(ids[i]))
+        with torch.inference_mode():
+            prefix = self.model(torch.tensor([ids[0][:n]]), use_cache=True).past_key_values
+            for s in range(0, len(order), batch):
+                idx = order[s:s + batch]
+                rest = [ids[i][n:] for i in idx]
+                last = torch.tensor([len(r) - 1 for r in rest])
+                width = int(last.max()) + 1
+                x = torch.tensor([r + [0] * (width - len(r)) for r in rest])
+                cache = copy.deepcopy(prefix)
+                cache.batch_repeat_interleave(len(idx))
+                hidden = self.model.model(x, past_key_values=cache, use_cache=True).last_hidden_state
+                logits = self.model.lm_head(hidden[torch.arange(len(idx)), last]).float()
+                probs = torch.softmax(logits, -1)[:, self.letter_ids].tolist()
+                for i, p in zip(idx, probs):
+                    out[i] = tuple(p)
+        return out
 
 
 class MockChoiceModel(ScoringModel):
