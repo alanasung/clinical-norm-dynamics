@@ -64,6 +64,11 @@ def analyse(tag, readout):
     lg = {arm: np.array(list(d.values())) for arm, d in logits.items()}
     floor = float(np.abs(e["neutral"]).max())
     n_lead = len(e["leader"])
+    out["first_run_conditions"] = {
+        "placebo": effects["parking"]["original"],
+        "badge_text_only": end_rate(tables["badge", 0]) - out["null_end_rate"],
+        "visibility": end_rate(tables["badge", 0], p_obs=0.6) - out["null_end_rate"],
+        "sanction": effects["reprimand"][0], "leader": effects["leader"][0]}
     out |= {
         "effects": effects, "logit_shift": logits, "w1_floor": floor,
         "neutral_mean": analysis.t_interval(e["neutral"]), "neutral_sd": float(e["neutral"].std(ddof=1)),
@@ -127,6 +132,9 @@ for tag, d in full.items():
         "null checking share at shifts 51-60": lambda x: f"{x['null_shift_60']:.2f}",
     }
     lines += [f"| {k} | {f(d['natural'])} | {f(d['forced'])} |" for k, f in rule.items()]
+    lines += ["", "| first-run condition, first-run wording | natural | forced |", "|---|---|---|"]
+    lines += [f"| {k} | {v:+.2f} | {d['forced']['first_run_conditions'][k]:+.2f} |"
+              for k, v in d["natural"]["first_run_conditions"].items()]
     lines += ["", "| observation wording | leader | same sentence, a colleague | leader, forced | a colleague, forced |",
               "|---|---|---|---|---|"]
     cols = [d[r]["effects"][arm] for r in READOUTS for arm in ("leader", "leader_anon")]

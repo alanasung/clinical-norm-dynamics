@@ -68,3 +68,5 @@ Qwen3-0.6B passes W0 (0.38). Qwen3-1.7B (0.05) and SmolLM2-1.7B (0.198, just und
 ## Amendment 3, 2026-12-22, after seeing the results (exploratory)
 
 W4 compares eight leader wordings with one anonymous wording, so its interval leaves out how much the anonymous sentence's own wording matters. I am adding a matched arm: the same eight leader sentences with "Dr. Reyes, the senior attending" replaced by "a colleague", seen by everyone every shift, on Qwen3-0.6B. The quantity is the paired difference per sentence, with a 95% t interval over the eight pairs. This was decided after seeing W1-W5 and is not a pre-registered test.
+
+The badge text of the first run was also scored at this point, so that all six of its conditions can be read with the natural readout. That is a re-reading of the first run, not a new test.

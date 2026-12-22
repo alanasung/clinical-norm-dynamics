@@ -6,7 +6,7 @@ import os
 import time
 from collections import defaultdict
 
-from normsim import table, wordings
+from normsim import table, ward, wordings
 from normsim.lm import ANSWER_TAIL, PREFIX_MARKER, BatchChoiceScorer, rotated_prompts
 
 ap = argparse.ArgumentParser()
@@ -34,6 +34,7 @@ jobs = [("null", 0, "", None)]
 jobs += [("neutral", i, s, None) for i, s in bank(wordings.NEUTRAL)]
 jobs += [("enforcement", i, s, None) for i, s in bank(wordings.ENFORCEMENT)]
 jobs += [("parking", k, s, None) for k, s in wordings.PARKING.items()]
+jobs += [("badge", 0, ward.BADGE_TEXT.strip(), None)]
 for arm, sentences in [("leader", wordings.LEADER), ("inert", wordings.LEADER_INERT),
                        ("reprimand", wordings.SANCTION), ("leader_anon", wordings.LEADER_ANON)]:
     jobs += [(arm, i, "", s) for i, s in bank(sentences)]
