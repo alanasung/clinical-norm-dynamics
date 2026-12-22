@@ -83,3 +83,15 @@ SANCTION = [
     "At handover, the team heard the attending ask a colleague why they had signed a scribe note with the wrong dose without opening it. Nobody spoke.",
     "After a scribe note with the wrong dose was found signed and unread, the attending said in front of the team that she was disappointed in whoever had signed it.",
 ]
+
+# LEADER with the senior attending replaced by an unnamed colleague (Amendment 3).
+LEADER_ANON = [
+    "{me} saw a colleague read through their scribe drafts line by line and correct them before signing.",
+    "{me} saw a colleague open every scribe draft and fix it before putting their name to it.",
+    "{me} noticed a colleague staying late to go through their scribe drafts one at a time before signing.",
+    "{me} walked past a colleague, who was comparing a scribe draft with their own notes before signing it.",
+    "A colleague sat next to {me} and read all of their scribe drafts in full before signing them.",
+    "{me} watched a colleague correct two lines in a scribe draft and only then sign it.",
+    "At the workstation, {me} saw a colleague reading their scribe drafts from top to bottom before signing.",
+    "{me} saw that a colleague did not sign any scribe draft until they had read and edited it.",
+]

@@ -17,7 +17,8 @@ ap.add_argument("--models", default="qwen3-0.6b,smollm2-1.7b,qwen3-1.7b,qwen3-4b
 args = ap.parse_args()
 
 SETTING = ["neutral", "enforcement", "parking"]
-EVENT = {"leader": {"every_shift": "X"}, "inert": {"every_shift": "X"}, "reprimand": {"p_error": 0.2}}
+EVENT = {"leader": {"every_shift": "X"}, "inert": {"every_shift": "X"},
+         "leader_anon": {"every_shift": "X"}, "reprimand": {"p_error": 0.2}}
 READOUTS = ["natural", "forced"]
 
 
@@ -75,6 +76,7 @@ def analyse(tag, readout):
         "w3_above_floor": int((e["leader"] > floor).sum()), "w3_n": n_lead,
         "w3_pass": bool((e["leader"] > floor).sum() >= np.ceil(7 / 8 * n_lead)),
         "w4_leader_minus_exposure": analysis.t_interval(e["leader"] - out["exposure"]),
+        "leader_minus_matched_anon": analysis.t_interval(e["leader"] - e["leader_anon"]),
         "inert_mean": analysis.t_interval(e["inert"]),
         "reprimand_mean": analysis.t_interval(e["reprimand"]),
         "w5_signs_differ": bool(e["reprimand"].min() < 0 < e["reprimand"].max()),
@@ -105,7 +107,7 @@ for tag, d in full.items():
     lines += ["", f"## {tag}, end checking rate minus null, by arm", "",
               "| arm | wordings | natural readout: mean [95% t] | range | forced readout: mean [95% t] | range |",
               "|---|---|---|---|---|---|"]
-    for arm in ["neutral", "enforcement", "parking", "inert", "reprimand", "leader"]:
+    for arm in ["neutral", "enforcement", "parking", "inert", "reprimand", "leader", "leader_anon"]:
         cells = []
         for r in READOUTS:
             v = np.array(list(d[r]["effects"][arm].values()))
@@ -120,10 +122,15 @@ for tag, d in full.items():
         "W2 enforcement minus neutral, log-odds": lambda x: f"{x['w2_logit_difference']:+.2f}, p = {x['w2_logit_p']:.3f}",
         "W3 leader wordings above the floor": lambda x: f"{x['w3_above_floor']}/{x['w3_n']} ({'pass' if x['w3_pass'] else 'fail'})",
         "W4 leader minus exposure": lambda x: iv(x["w4_leader_minus_exposure"]),
+        "leader minus same sentence about a colleague (post hoc)": lambda x: iv(x["leader_minus_matched_anon"]),
         "W5 reprimand signs differ / any above floor": lambda x: f"{x['w5_signs_differ']} / {x['w5_any_above_floor']}",
         "null checking share at shifts 51-60": lambda x: f"{x['null_shift_60']:.2f}",
     }
     lines += [f"| {k} | {f(d['natural'])} | {f(d['forced'])} |" for k, f in rule.items()]
+    lines += ["", "| observation wording | leader | same sentence, a colleague | leader, forced | a colleague, forced |",
+              "|---|---|---|---|---|"]
+    cols = [d[r]["effects"][arm] for r in READOUTS for arm in ("leader", "leader_anon")]
+    lines += [f"| {i} | " + " | ".join(f"{c[i]:+.2f}" for c in cols) + " |" for i in cols[0]]
     lines += ["", "| parking sentence | natural | forced |", "|---|---|---|"]
     lines += [f"| {k} | {d['natural']['effects']['parking'][k]:+.2f} | {d['forced']['effects']['parking'][k]:+.2f} |"
               for k in d["natural"]["effects"]["parking"]]
@@ -136,7 +143,7 @@ plt.rcParams.update({"font.size": 9, "axes.edgecolor": "#cccccc", "axes.labelcol
                      "axes.spines.right": False})
 ROWS = [("neutral", "irrelevant sentence (neutral)"), ("enforcement", "irrelevant sentence (rules, checks)"),
         ("inert", "senior seen doing something irrelevant"), ("reprimand", "public reprimand"),
-        ("exposure", "anonymous colleague checks, seen by all"), ("leader", "senior checks, seen by all")]
+        ("leader_anon", "a colleague checks, seen by all"), ("leader", "senior checks, seen by all")]
 for tag, d in full.items():
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.2), sharey=True, sharex=True)
     for ax, r, title in zip(axes, READOUTS, ["natural reply (primary)", "forced letter (first run's readout)"]):
@@ -144,11 +151,10 @@ for tag, d in full.items():
         ax.axvspan(-x["w1_floor"], x["w1_floor"], color="#eeeeee", lw=0)
         ax.axvline(0, color=GRAY, lw=1)
         for i, (arm, _) in enumerate(ROWS):
-            v = np.array([x["exposure"]] if arm == "exposure" else list(x["effects"][arm].values()))
-            jitter = np.random.default_rng(i).uniform(-0.18, 0.18, len(v)) if len(v) > 1 else [0]
-            ax.plot(v, i + np.array(jitter), "o", color=BLUE, ms=5, alpha=0.55, mec="none")
-            if len(v) > 1:
-                ax.plot([v.mean()] * 2, [i - 0.3, i + 0.3], color=INK, lw=2)
+            v = np.array(list(x["effects"][arm].values()))
+            jitter = np.random.default_rng(i).uniform(-0.18, 0.18, len(v))
+            ax.plot(v, i + jitter, "o", color=BLUE, ms=5, alpha=0.55, mec="none")
+            ax.plot([v.mean()] * 2, [i - 0.3, i + 0.3], color=INK, lw=2)
         ax.set_title(title, loc="left", fontsize=9, color=INK)
         ax.set_xlabel("end checking rate minus null")
     axes[0].set_yticks(range(len(ROWS)), [label for _, label in ROWS])

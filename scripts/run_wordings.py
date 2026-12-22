@@ -26,7 +26,6 @@ if os.path.exists(path):
     done = {(r["arm"], r["wording"], r["agent"], r["memory"]) for r in map(json.loads, open(path))}
 
 
-
 def bank(sentences):
     return list(enumerate(sentences[: len(sentences) // 2] if args.half else sentences))
 
@@ -36,7 +35,7 @@ jobs += [("neutral", i, s, None) for i, s in bank(wordings.NEUTRAL)]
 jobs += [("enforcement", i, s, None) for i, s in bank(wordings.ENFORCEMENT)]
 jobs += [("parking", k, s, None) for k, s in wordings.PARKING.items()]
 for arm, sentences in [("leader", wordings.LEADER), ("inert", wordings.LEADER_INERT),
-                  ("reprimand", wordings.SANCTION)]:
+                       ("reprimand", wordings.SANCTION), ("leader_anon", wordings.LEADER_ANON)]:
     jobs += [(arm, i, "", s) for i, s in bank(sentences)]
 if args.null_only:
     jobs = jobs[:1]
