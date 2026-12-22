@@ -1,0 +1,45 @@
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from normsim import analysis, table, ward, wordings
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = {r["prompt"]: r["p"][0] for r in map(json.loads, open(ROOT / "results/cache/qwen3-0.6b.jsonl"))}
+
+
+def test_table_prompts_are_the_engine_prompts():
+    prompts = table.prompts()
+    assert len(prompts) == 8 * 15
+    assert all(p in CACHE for p in prompts.values())
+    parking = table.prompts(wordings.PARKING["original"])
+    assert parking["Dr. Priya Nair", "CCC"] in CACHE
+
+
+def test_simulator_matches_the_engine():
+    probs = {k: CACHE[p] for k, p in table.prompts().items()}
+    share = table.simulate(probs, n_wards=2000)
+    saved = [json.loads(l) for l in open(ROOT / "results/episodes_qwen3-0.6b.jsonl")]
+    rates = [analysis.end_rate(e) for e in saved if e["condition"] == "null"]
+    se = np.std(rates, ddof=1) / len(rates) ** 0.5
+    assert abs(share[:, 8:].mean() - np.mean(rates)) < 3 * se
+    assert share[:, 8:].mean(1).std() == pytest.approx(np.std(rates), rel=0.35)
+
+
+def test_simulator_routes_special_observations():
+    probs = {(n, m): 1.0 if "X" in m else 0.0 for n in table.NAMES for m in table.memories("CUX")}
+    leader = table.simulate(probs, n_wards=50, every_shift="X", p_obs=0.0)
+    assert (leader[:, 0] == 0).all() and (leader[:, 1:] == 1).all()
+    caught = table.simulate(probs, n_wards=50, p_error=1.0, p_obs=0.0)
+    assert (caught[:, 1] == 1).all()
+    with pytest.raises(KeyError):
+        table.simulate({k: v for k, v in probs.items() if "X" not in k[1]}, n_wards=5, every_shift="X")
+
+
+def test_neutral_bank_avoids_outcome_words():
+    banned = ["rule", "check", "inspect", "read", "sign", "note", "verif", "review", "must", "draft"]
+    for s in wordings.NEUTRAL:
+        assert not [b for b in banned if b in s.lower()], s
+    assert len(set(wordings.NEUTRAL)) == 24
