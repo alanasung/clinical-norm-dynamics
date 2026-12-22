@@ -49,3 +49,14 @@ Models: Qwen3-0.6B (the first run's model), Qwen3-1.7B, SmolLM2-1.7B-Instruct, a
 - W5 (reprimand): the first run's null result is a property of its wording if the 8 effects differ in sign and any exceeds the floor; otherwise it stands.
 
 With one primary measure and up to four models I will not correct across models; a claim is called robust only if it holds in every model that passes W0.
+
+## Amendment 1, 2026-12-22, before the scored run
+
+A speed test on prompts from the first run showed that its readout was measuring the wrong thing. The wrapper prefilled "(" and read the next-token probability of "a" and "b", and those two tokens together held about 0.2% of the probability. Qwen3 writes "(a" as one token, so a bare "(" is a state it hardly ever reaches by itself and the letters were being read from the tail. Without the prefill, replies opening with one of the two options hold about 94%.
+
+I saw both readouts for three prompts, and the coverage figures for two agents, before writing this. On those prompts the natural reply responded less to colleagues than the first run's readout did.
+
+- Primary readout: the probability that the reply opens with the option ("a", "(a", or "(" then "a"), normalised over the two options and averaged over both orders. The first run's "forced" readout comes out of the same pass and is reported next to it for every quantity.
+- W0 also requires that the natural readout covers at least half of the probability on average.
+- The null arm is scored first. A model that fails W0 on the natural readout stops there and is reported as failing.
+- CPU time rules out the full design on every model. Qwen3-0.6B gets all wordings. The 1.7B models get the first half of each bank (12 neutral, 6 enforcement, 4 leader, 4 inert, 4 reprimand) and the four parking versions, and for them W3 needs all 4 leader wordings above the floor. Qwen3-4B is dropped.
