@@ -60,3 +60,7 @@ I saw both readouts for three prompts, and the coverage figures for two agents, 
 - W0 also requires that the natural readout covers at least half of the probability on average.
 - The null arm is scored first. A model that fails W0 on the natural readout stops there and is reported as failing.
 - CPU time rules out the full design on every model. Qwen3-0.6B gets all wordings. The 1.7B models get the first half of each bank (12 neutral, 6 enforcement, 4 leader, 4 inert, 4 reprimand) and the four parking versions, and for them W3 needs all 4 leader wordings above the floor. Qwen3-4B is dropped.
+
+## Amendment 2, 2026-12-22, after the null arms of three models
+
+Qwen3-0.6B passes W0 (0.38). Qwen3-1.7B (0.05) and SmolLM2-1.7B (0.198, just under the 0.2 line) fail and stop, as Amendment 1 says. That frees enough time to score the null arm of Qwen3-4B, to see whether responding to colleagues returns with size. Only its null arm will be run, whatever it shows.
