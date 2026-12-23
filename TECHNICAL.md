@@ -107,6 +107,31 @@ The forced column reproduces the first run's pattern from new scores (+0.17, +0.
 
 Full tables, including the per-sentence effects under both readouts, are in `results/wordings/summary.md`.
 
+## Qwen3-4B rerun
+
+Pre-registered in [PREREGISTRATION_4B.md](PREREGISTRATION_4B.md), committed before any 4B score outside the null arm.
+
+**Setup.** Qwen3-4B-Instruct-2507 in bf16 on 2 CPU threads, batches of 10, the same prompts, readouts and simulator as the wording run. The weights are read tensor by tensor into owned memory (`lm.load_unmapped`) instead of being memory-mapped, so they cannot be paged out mid-run and resident memory stays near the model's 8 GB. On the 4B null arm this loader reproduces the saved scores to within 1e-5, and `tests/test_table.py` checks that it gives the same logits as `from_pretrained` on a small random Qwen3.
+
+**What ran.** `run_wordings.py --only ... --cpu-budget 78` scores wordings one at a time in the pre-registered order and starts one only if it should finish within the budget. Neutral 0, leader 0 and leader 2 finished (1,040 forward passes, 64 CPU-minutes in the scoring process, about 3.7 CPU-seconds per pass with other jobs on the machine); the rule then stopped before reprimand 0.
+
+**Results** (natural readout; forced in brackets). Null end rate 0.62 (0.62). Neutral 0: +0.14 (+0.10). Leader 0: +0.12 (+0.09). Leader 2: -0.08 (-0.08). Anonymous exposure: +0.12 (+0.10). G2 fails for both leader sentences under both readouts. G3 holds under both: leader 0 minus leader 2 is +0.20 [+0.20, +0.21] (+0.17). G5: leader 0 minus exposure is +0.004 [-0.001, +0.009]. The intervals are over simulated wards and are narrow because simulation noise is small; the uncertainty that matters, over wordings, cannot be estimated from one or two sentences per arm.
+
+**Reading it against the 0.6B results.**
+
+- Irrelevant text: on 0.6B neutral 0 was the largest of 24 neutral effects (+0.08). On 4B the same sentence gives +0.14, so the floor does not shrink with model size, at least for this sentence.
+- The first run's leader effect does not survive on 4B. It falls from +0.20 to +0.12, below the irrelevant sentence and level with an anonymous colleague seen as often, so the small seniority bonus seen on 0.6B (+0.04 on matched sentences) is not visible here either.
+- The gap between a sentence that mentions correcting and one that does not is, if anything, larger on 4B. That fits the echo explanation, since the checking option says "corrects", but it also fits a model that simply treats correcting as stronger evidence of checking than going through drafts late. The option rewrite is meant to tell these apart.
+
+**Deviations.**
+
+- Peak resident memory was 9.9 GB (9.4 GiB), above the 9 GB I had set as a limit. Loading reached 8.4 GB and the scoring batches added up to 1.5 GB, growing slowly through the run. The machine had at least 6 GB available throughout, so nothing was paged out, but a rerun should use batches of 5 or fewer.
+- The pre-registration says 25 null-arm prompts were re-scored to check the loader. In fact the checks re-scored 15 distinct null prompts of the first agent several times (in batches of 5 and 10). They looked only at agreement with the saved scores.
+- Five of the eight listed wordings, including both reprimand sentences, were not reached, so G4 was not tested.
+- `analyze_wordings.py` now treats any model without the parking arm as null-only, so the 4B wording scores, which now share its scores file, do not break it. Its outputs for the other models are unchanged; the 4B "probability read" figure is now averaged over all scored 4B prompts (1.000 natural, 0.017 forced, as before to three places).
+
+**Tests.** `pytest -q` passes (16 tests), including the new loader test, which is skipped when torch or transformers is missing.
+
 ## Reproducing the first run
 
 ```
