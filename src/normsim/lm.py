@@ -190,6 +190,44 @@ class QwenChoiceModel(ScoringModel):
         return result
 
 
+def load_unmapped(path: str, dtype):
+    """Load a safetensors model with plain reads into owned memory.
+
+    from_pretrained maps the weight files, so the mapped pages count towards
+    resident memory and can be paged out under pressure. Reading each tensor
+    into a preallocated parameter keeps peak memory near the model's size.
+    """
+    import glob
+    import struct
+
+    import torch
+    from transformers import AutoConfig, AutoModelForCausalLM
+    from transformers.initialization import no_init_weights
+
+    with no_init_weights():
+        model = AutoModelForCausalLM.from_config(AutoConfig.from_pretrained(path), dtype=dtype)
+    params = dict(model.named_parameters(remove_duplicate=False))
+    seen = set()
+    for file in sorted(glob.glob(os.path.join(path, "*.safetensors"))):
+        with open(file, "rb") as f:
+            (size,) = struct.unpack("<Q", f.read(8))
+            header = json.loads(f.read(size))
+            header.pop("__metadata__", None)
+            for name, info in sorted(header.items(), key=lambda kv: kv[1]["data_offsets"][0]):
+                p = params[name]
+                start, end = info["data_offsets"]
+                if list(p.shape) != info["shape"] or p.dtype != torch.bfloat16 or end - start != p.nbytes:
+                    raise ValueError(f"unexpected tensor {name}")
+                f.seek(8 + size + start)
+                f.readinto(memoryview(p.data.view(torch.uint8).numpy()).cast("B"))
+                seen.add(name)
+    model.tie_weights()
+    missing = {n for n, p in model.named_parameters() if n not in seen}
+    if missing:
+        raise ValueError(f"weights missing from checkpoint: {sorted(missing)[:3]}")
+    return model.eval()
+
+
 class BatchChoiceScorer:
     """Reply probabilities for many two-option prompts that share a prefix.
 
@@ -200,14 +238,17 @@ class BatchChoiceScorer:
     model cannot see at the positions that are read.
     """
 
-    def __init__(self, path: str, threads: int = 4, dtype: str = "bfloat16"):
+    def __init__(self, path: str, threads: int = 4, dtype: str = "bfloat16", unmapped: bool = False):
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         torch.set_num_threads(threads)
         self._torch = torch
         self.tok = AutoTokenizer.from_pretrained(path)
-        self.model = AutoModelForCausalLM.from_pretrained(path, dtype=getattr(torch, dtype)).eval()
+        if unmapped:
+            self.model = load_unmapped(path, getattr(torch, dtype))
+        else:
+            self.model = AutoModelForCausalLM.from_pretrained(path, dtype=getattr(torch, dtype)).eval()
         self.letter = [self._single(l) for l in "ab"]
         self.joined = [self._single(f"({l}") for l in "ab"]
         self.paren = self._single("(")
