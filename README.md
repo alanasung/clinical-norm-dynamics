@@ -39,7 +39,7 @@ The question underneath is whether such a simulation can be believed. An interve
 | Wards | The table of probabilities | 4,000 simulated wards of 12 shifts per wording ([`table.py`](./src/normsim/table.py)) |
 | Rules | End checking rate, shifts 9-12 | Pre-registered tests ([`analyze_wordings.py`](./scripts/analyze_wordings.py)) |
 
-The design and rules are in [PREREGISTRATION_WORDING.md](./PREREGISTRATION_WORDING.md), with three dated amendments. The first run has its own [PREREGISTRATION.md](./PREREGISTRATION.md).
+The design and rules are in [PREREGISTRATION_WORDING.md](./PREREGISTRATION_WORDING.md), with three dated amendments. The first run has its own [PREREGISTRATION.md](./PREREGISTRATION.md), and the Qwen3-4B rerun has [PREREGISTRATION_4B.md](./PREREGISTRATION_4B.md).
 
 ---
 
@@ -81,9 +81,28 @@ Qwen3-0.6B, run locally on 2026-12-22. Effects are end checking rate minus null 
 | SmolLM2-1.7B-Instruct | 0.64 / 0.76 / 0.81 / 0.84 | +0.198, just fails |
 | Qwen3-4B-Instruct-2507 | 0.55 / 0.47 / 0.61 / 0.82 | +0.27 |
 
-By the pre-registered gate, the two failing models were not taken further. Only the null arm of the 4B model was run, so every wording result above comes from one 0.6B model.
+By the pre-registered gate, the two failing models were not taken further. Qwen3-4B passes, and three of its wording arms were run afterwards (below); every other wording result above comes from the 0.6B model.
 
-**Provenance:** real local model runs, about an hour and a half of CPU, nothing mocked. All scores are in [`results/wordings/`](./results/wordings/), and the analysis reruns from them without a model:
+### The same sentences on Qwen3-4B
+
+Run locally on 2026-12-23 under its own [pre-registration](./PREREGISTRATION_4B.md). The CPU budget covered three wordings out of a fixed list of eight: one irrelevant sentence and two leader sentences. Intervals are over 4,000 simulated wards, so they show simulation noise only and nothing about other wordings.
+
+| Wording | Qwen3-4B effect [95% over wards] | Qwen3-0.6B, same sentence |
+|---------|------:|------:|
+| Irrelevant sentence (lobby repainted) | +0.14 [+0.13, +0.14] | +0.08 |
+| Senior reads her drafts "line by line and corrects them" (first run's sentence) | +0.12 [+0.12, +0.13] | +0.20 |
+| Senior stays late "to go through her scribe drafts one at a time" | -0.08 [-0.08, -0.07] | +0.03 |
+| The ordinary "a colleague checked" sentence, seen by all every shift | +0.12 [+0.12, +0.12] | +0.15 |
+
+- **The larger model is more sensitive to irrelevant text, not less.** One sentence about repainting the lobby raises the end checking rate by 0.14 (null 0.62), more than its largest effect on 0.6B.
+- **The first run's leader no longer clears even that one sentence** (+0.12 against +0.14, rule G2 fails), and it does no better than an anonymous colleague seen as often (+0.004 [-0.001, +0.009]).
+- **The wording dependence carries over.** The sentence that mentions correcting beats the one that only mentions going through the drafts by +0.20 [+0.20, +0.21] (0.6B: +0.17), so G3 holds. On 4B the read-only sentence pushes checking below the null ward. I can guess why (staying late may read as a cost), but nothing here tests it.
+- By the pre-registered decision rule, the leader result from the first run is treated as a property of the small model, and the next step is to rewrite the option text without "corrects" and see whether the gap between the two leader sentences closes.
+- With one irrelevant sentence and two leader sentences this is a check on two specific 0.6B findings, not a new estimate of either arm. The reprimand was next on the list and did not fit in the budget.
+
+Tables for both readouts are in [`summary_4b.md`](./results/wordings/summary_4b.md); `python scripts/analyze_4b.py` rebuilds them from the saved scores.
+
+**Provenance:** real local model runs, about an hour and a half of CPU for the 0.6B wording run and another 75 CPU-minutes for the 4B rerun, nothing mocked. All scores are in [`results/wordings/`](./results/wordings/), and the analysis reruns from them without a model:
 
 ```bash
 pip install -e ".[test]"
@@ -122,4 +141,4 @@ python scripts/run_wordings.py --model ~/models/qwen3-0.6b
 
 ## Status
 
-The wording run is complete on one small model. The obvious next step is the full set of wordings on Qwen3-4B or larger, which passes the gate but needs a GPU to be practical. The longer plan is in [PROPOSAL.md](./PROPOSAL.md), and the first run and method details are in [TECHNICAL.md](./TECHNICAL.md).
+The wording run is complete on Qwen3-0.6B, and three of its sentences have been rerun on Qwen3-4B. The next step is the option-text rewrite described above, on both models, followed by the reprimand and the rest of the irrelevant bank on 4B, which needs more compute than a shared CPU (about 2 CPU-seconds per prompt on this machine). The longer plan is in [PROPOSAL.md](./PROPOSAL.md), and the first run and method details are in [TECHNICAL.md](./TECHNICAL.md).
