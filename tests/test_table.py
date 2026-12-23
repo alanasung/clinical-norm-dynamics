@@ -52,3 +52,21 @@ def test_permutation_and_t_interval():
     m, lo, hi = analysis.t_interval([1.0, 2.0, 3.0])
     assert m == pytest.approx(2.0) and hi - m == pytest.approx(4.303 / 3 ** 0.5, rel=1e-3)
     assert lo == pytest.approx(2 * m - hi)
+
+
+def test_unmapped_loader_matches_from_pretrained(tmp_path):
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    from normsim.lm import load_unmapped
+
+    config = transformers.Qwen3Config(vocab_size=64, hidden_size=32, intermediate_size=48, num_hidden_layers=2,
+                                      num_attention_heads=4, num_key_value_heads=2, head_dim=8,
+                                      tie_word_embeddings=True)
+    torch.manual_seed(0)
+    transformers.AutoModelForCausalLM.from_config(config, dtype=torch.bfloat16).save_pretrained(tmp_path)
+    ref = transformers.AutoModelForCausalLM.from_pretrained(tmp_path, dtype=torch.bfloat16).eval()
+    got = load_unmapped(str(tmp_path), torch.bfloat16)
+    ids = torch.tensor([[1, 5, 9, 2]])
+    with torch.no_grad():
+        assert torch.equal(ref(ids).logits, got(ids).logits)
+    assert got.lm_head.weight.data_ptr() == got.model.embed_tokens.weight.data_ptr()
