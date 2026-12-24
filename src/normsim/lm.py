@@ -270,7 +270,7 @@ class BatchChoiceScorer:
         out: list[Any] = [None] * len(ids)
         order = sorted(range(len(ids)), key=lambda i: len(ids[i]))
         with torch.inference_mode():
-            prefix = self.model(torch.tensor([ids[0][:n]]), use_cache=True).past_key_values
+            prefix = self.model.model(torch.tensor([ids[0][:n]]), use_cache=True).past_key_values
             for s in range(0, len(order), batch):
                 idx = order[s:s + batch]
                 rest = [ids[i][n:] for i in idx]
