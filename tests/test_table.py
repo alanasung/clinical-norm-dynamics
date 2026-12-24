@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -43,6 +44,37 @@ def test_neutral_bank_avoids_outcome_words():
     for s in wordings.NEUTRAL:
         assert not [b for b in banned if b in s.lower()], s
     assert len(set(wordings.NEUTRAL)) == 24
+
+
+FUNCTION_WORDS = set("a an the and or of to in on at by for with as it its is are was were be been they them their "
+                     "her his she he this that then any each every all only one two until before after not did "
+                     "had has have from who which what".split())
+
+
+def content_words(s):
+    return {w for w in re.findall(r"[a-z]+", s.replace("{me}", "").lower()) if w not in FUNCTION_WORDS}
+
+
+def test_rewritten_options_share_no_word_with_leader_sentences():
+    leader = set().union(*map(content_words, wordings.LEADER + wordings.LEADER_ANON))
+    stems = {w[:4] for w in leader}
+    for option in wordings.OPTIONS["rewritten"]:
+        words = content_words(option)
+        assert not words & leader, option
+        assert not {w[:4] for w in words} & stems, option
+    original = set().union(*map(content_words, wordings.OPTIONS["original"]))
+    assert original & leader
+
+
+def test_rewritten_options_change_only_the_option_lines():
+    old = table.prompts("", wordings.LEADER[0])
+    new = table.prompts("", wordings.LEADER[0], wordings.OPTIONS["rewritten"])
+    assert old.keys() == new.keys()
+    for key in old:
+        a, b = old[key].split("\n"), new[key].split("\n")
+        changed = [x for x, y in zip(a, b) if x != y]
+        assert len(a) == len(b) and changed == [f"  (a) {ward.CHECK}", f"  (b) {ward.UNREAD}"]
+        assert f"  (a) {wordings.OPTIONS['rewritten'][0]}" in b
 
 
 def test_permutation_and_t_interval():
