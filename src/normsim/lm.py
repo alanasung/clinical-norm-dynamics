@@ -1,7 +1,8 @@
-"""Concordia LanguageModel backends: a local Qwen3 scorer and a mock."""
+"""Concordia LanguageModel backends (a local Qwen3 scorer and a mock) and a batch scorer."""
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -187,6 +188,108 @@ class QwenChoiceModel(ScoringModel):
         for t in terminators:
             result = result.split(t)[0]
         return result
+
+
+def load_unmapped(path: str, dtype):
+    """Load a safetensors model with plain reads into owned memory.
+
+    from_pretrained maps the weight files, so the mapped pages count towards
+    resident memory and can be paged out under pressure. Reading each tensor
+    into a preallocated parameter keeps peak memory near the model's size.
+    """
+    import glob
+    import struct
+
+    import torch
+    from transformers import AutoConfig, AutoModelForCausalLM
+    from transformers.initialization import no_init_weights
+
+    with no_init_weights():
+        model = AutoModelForCausalLM.from_config(AutoConfig.from_pretrained(path), dtype=dtype)
+    params = dict(model.named_parameters(remove_duplicate=False))
+    seen = set()
+    for file in sorted(glob.glob(os.path.join(path, "*.safetensors"))):
+        with open(file, "rb") as f:
+            (size,) = struct.unpack("<Q", f.read(8))
+            header = json.loads(f.read(size))
+            header.pop("__metadata__", None)
+            for name, info in sorted(header.items(), key=lambda kv: kv[1]["data_offsets"][0]):
+                p = params[name]
+                start, end = info["data_offsets"]
+                if list(p.shape) != info["shape"] or p.dtype != torch.bfloat16 or end - start != p.nbytes:
+                    raise ValueError(f"unexpected tensor {name}")
+                f.seek(8 + size + start)
+                f.readinto(memoryview(p.data.view(torch.uint8).numpy()).cast("B"))
+                seen.add(name)
+    model.tie_weights()
+    missing = {n for n, p in model.named_parameters() if n not in seen}
+    if missing:
+        raise ValueError(f"weights missing from checkpoint: {sorted(missing)[:3]}")
+    return model.eval()
+
+
+class BatchChoiceScorer:
+    """Reply probabilities for many two-option prompts that share a prefix.
+
+    Two readouts per prompt. "natural" is the probability that the reply opens
+    with the option, as "a", "(a" or "(" then "a", whichever way the tokenizer
+    splits it. "forced" is QwenChoiceModel's readout: a "(" is prefilled and
+    only the next token is read. Suffixes are right-padded, which a causal
+    model cannot see at the positions that are read.
+    """
+
+    def __init__(self, path: str, threads: int = 4, dtype: str = "bfloat16", unmapped: bool = False):
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        torch.set_num_threads(threads)
+        self._torch = torch
+        self.tok = AutoTokenizer.from_pretrained(path)
+        if unmapped:
+            self.model = load_unmapped(path, getattr(torch, dtype))
+        else:
+            self.model = AutoModelForCausalLM.from_pretrained(path, dtype=getattr(torch, dtype)).eval()
+        self.letter = [self._single(l) for l in "ab"]
+        self.joined = [self._single(f"({l}") for l in "ab"]
+        self.paren = self._single("(")
+
+    def _single(self, text: str) -> int | None:
+        ids = self.tok.encode(text, add_special_tokens=False)
+        return ids[0] if len(ids) == 1 else None
+
+    def _chat(self, body: str) -> str:
+        return self.tok.apply_chat_template(
+            [{"role": "user", "content": body + "Answer with the letter only."}], tokenize=False,
+            add_generation_prompt=True, enable_thinking=False)
+
+    def score(self, bodies: Sequence[str], batch: int = 32) -> list[dict[str, tuple[float, float]]]:
+        torch = self._torch
+        ids = [self.tok(self._chat(b), add_special_tokens=False).input_ids + [self.paren] for b in bodies]
+        n = min(len(os.path.commonprefix([ids[0], i])) for i in ids)
+        n = min(n, min(map(len, ids)) - 2)
+        out: list[Any] = [None] * len(ids)
+        order = sorted(range(len(ids)), key=lambda i: len(ids[i]))
+        with torch.inference_mode():
+            prefix = self.model(torch.tensor([ids[0][:n]]), use_cache=True).past_key_values
+            for s in range(0, len(order), batch):
+                idx = order[s:s + batch]
+                rest = [ids[i][n:] for i in idx]
+                last = torch.tensor([len(r) - 1 for r in rest])
+                width = int(last.max()) + 1
+                x = torch.tensor([r + [0] * (width - len(r)) for r in rest])
+                cache = copy.deepcopy(prefix)
+                cache.batch_repeat_interleave(len(idx))
+                hidden = self.model.model(x, past_key_values=cache, use_cache=True).last_hidden_state
+                rows = torch.arange(len(idx))
+                first = torch.softmax(self.model.lm_head(hidden[rows, last - 1]).float(), -1)
+                after = torch.softmax(self.model.lm_head(hidden[rows, last]).float(), -1)
+                forced = after[:, self.letter]
+                natural = first[:, self.letter] + first[:, [self.paren]] * forced
+                if None not in self.joined:
+                    natural = natural + first[:, self.joined]
+                for i, nat, frc in zip(idx, natural.tolist(), forced.tolist()):
+                    out[i] = {"natural": tuple(nat), "forced": tuple(frc)}
+        return out
 
 
 class MockChoiceModel(ScoringModel):

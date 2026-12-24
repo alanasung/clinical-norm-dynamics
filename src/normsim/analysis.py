@@ -7,6 +7,7 @@ import re
 from collections import defaultdict
 
 import numpy as np
+from scipy import stats
 
 FINAL = slice(8, 12)
 
@@ -124,3 +125,18 @@ def fixed_points(p_by_k, grid: int = 10_001) -> list[tuple[float, str]]:
     if g[-1] == 0:
         out.append((1.0, "stable" if g[-2] > 0 else "unstable"))
     return out
+
+
+def permutation_p(x, y, n_perm: int = 100_000, seed: int = 0) -> float:
+    """Two-sided permutation p-value for a difference in means."""
+    pooled = np.concatenate([x, y]).astype(float)
+    n, observed = len(x), abs(np.mean(x) - np.mean(y))
+    draws = np.random.default_rng(seed).permuted(np.tile(pooled, (n_perm, 1)), axis=1)
+    d = np.abs(draws[:, :n].mean(1) - draws[:, n:].mean(1))
+    return float((1 + (d >= observed - 1e-12).sum()) / (n_perm + 1))
+
+
+def t_interval(x) -> tuple[float, float, float]:
+    x = np.asarray(x, float)
+    m, half = x.mean(), stats.t.ppf(0.975, len(x) - 1) * x.std(ddof=1) / len(x) ** 0.5
+    return float(m), float(m - half), float(m + half)

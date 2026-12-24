@@ -8,7 +8,7 @@ The organising rule, taken from the validation section of Vezhnevets et al. (202
 
 - Swap Qwen3-0.6B for a model large enough that persona text matters (a Gemma-class model at 9B-27B on a GPU, which is what the recent Concordia papers use). Re-run the 9-prompt probe and the full response-function table on it.
 - Add the components the pilot left out: the agent's memory of its own past choices (habit), and the three logic-of-appropriateness questions as `QuestionOfRecentMemories` components so the agent writes down "what kind of situation is this" before choosing. Measure how much each changes the response function.
-- Robustness to wording: three paraphrases of every template (setting, observations, options). Report the spread across paraphrases next to every effect.
+- Robustness to wording: the wording run did this for the interventions and an irrelevant-text floor on Qwen3-0.6B, and the leader effect did not survive it. Repeat it on the larger model, and add paraphrases of the setting and the options, which still have one wording each. Test whether the leader sentences work by echoing "corrects" from the option.
 - Decision point: if the paraphrase spread is as large as the intervention effects, stop adding interventions and work on measurement until it is not.
 
 ## Weeks 3-4: thick context instead of templates
