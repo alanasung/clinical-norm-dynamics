@@ -1,0 +1,6 @@
+# rewritten-option scoring, 2026-12-24 (CPU minutes from getrusage of each scoring process)
+qwen3-0.6b first attempt, 4 threads, stopped by hand after 45 prompts (other job on the machine): about 6.5 CPU-min (not measured)
+qwen3-0.6b resumed, 2 threads, batch 10: exit 0 cpu_min 22.6 peak_rss_gb 4.24
+qwen3-4b-2507 attempt 1, batch 4: RSS 9.53 GB above limit, stopping exit -9 cpu_min 1.4 peak_rss_gb 9.53 
+qwen3-4b-2507 attempt 2, batch 2: RSS 9.50 GB above limit, stopping exit -9 cpu_min 3.6 peak_rss_gb 9.50 
+qwen3-4b-2507 attempt 3, batch 2, ONEDNN_PRIMITIVE_CACHE_CAPACITY=16: stopping before a block of 400 passes: it would exceed the CPU budget exit 0 cpu_min 55.7 peak_rss_gb 9.11 
