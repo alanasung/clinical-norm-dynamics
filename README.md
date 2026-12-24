@@ -39,7 +39,7 @@ The question underneath is whether such a simulation can be believed. An interve
 | Wards | The table of probabilities | 4,000 simulated wards of 12 shifts per wording ([`table.py`](./src/normsim/table.py)) |
 | Rules | End checking rate, shifts 9-12 | Pre-registered tests ([`analyze_wordings.py`](./scripts/analyze_wordings.py)) |
 
-The design and rules are in [PREREGISTRATION_WORDING.md](./PREREGISTRATION_WORDING.md), with three dated amendments. The first run has its own [PREREGISTRATION.md](./PREREGISTRATION.md), and the Qwen3-4B rerun has [PREREGISTRATION_4B.md](./PREREGISTRATION_4B.md).
+The design and rules are in [PREREGISTRATION_WORDING.md](./PREREGISTRATION_WORDING.md), with three dated amendments. The first run has its own [PREREGISTRATION.md](./PREREGISTRATION.md), the Qwen3-4B rerun has [PREREGISTRATION_4B.md](./PREREGISTRATION_4B.md), and the option rewrite has [PREREGISTRATION_OPTIONS.md](./PREREGISTRATION_OPTIONS.md).
 
 ---
 
@@ -66,7 +66,7 @@ Qwen3-0.6B, run locally on 2026-12-22. Effects are end checking rate minus null 
 | W4: leader against an anonymous colleague seen as often | -0.09 [-0.17, -0.02], but misleading; see below |
 | W5: the reprimand result depends on its wording | **yes**: the sign differs and some wordings clear the floor |
 
-**The leader effect belongs to one sentence.** The first run's leader wording gives +0.20, the largest of the eight. Other ways of saying that the same senior reads her drafts before signing give anything down to -0.06. Looking back over the sentences, the four that mention her correcting or editing the draft are the four largest (+0.07 to +0.20), and the four that only mention reading or comparing sit between -0.06 and +0.03. The same split appears when the sentence is about "a colleague". The option the agents choose also contains the word "corrects", so echoing it is one explanation. I noticed this afterwards and have not tested it.
+**The leader effect belongs to one sentence.** The first run's leader wording gives +0.20, the largest of the eight. Other ways of saying that the same senior reads her drafts before signing give anything down to -0.06. Looking back over the sentences, the four that mention her correcting or editing the draft are the four largest (+0.07 to +0.20), and the four that only mention reading or comparing sit between -0.06 and +0.03. The same split appears when the sentence is about "a colleague". The option the agents choose also contains the word "corrects", so echoing it is one explanation. I noticed this afterwards; the option rewrite below tests it, and on 0.6B it turns out not to be informative.
 
 **Seniority adds a little.** W4 set eight leader sentences against one anonymous sentence, which turned out to be an unusually strong one. Matched sentence by sentence, "Dr. Reyes, the senior attending" beats "a colleague" by +0.04 [+0.01, +0.06]. This comparison was added after seeing the results. The spread across wordings (SD 0.09) is about twice that.
 
@@ -97,12 +97,42 @@ Run locally on 2026-12-23 under its own [pre-registration](./PREREGISTRATION_4B.
 - **The larger model is more sensitive to irrelevant text, not less.** One sentence about repainting the lobby raises the end checking rate by 0.14 (null 0.62), more than its largest effect on 0.6B.
 - **The first run's leader no longer clears even that one sentence** (+0.12 against +0.14, rule G2 fails), and it does no better than an anonymous colleague seen as often (+0.004 [-0.001, +0.009]).
 - **The wording dependence carries over.** The sentence that mentions correcting beats the one that only mentions going through the drafts by +0.20 [+0.20, +0.21] (0.6B: +0.17), so G3 holds. On 4B the read-only sentence pushes checking below the null ward. I can guess why (staying late may read as a cost), but nothing here tests it.
-- By the pre-registered decision rule, the leader result from the first run is treated as a property of the small model, and the next step is to rewrite the option text without "corrects" and see whether the gap between the two leader sentences closes.
+- By the pre-registered decision rule, the leader result from the first run is treated as a property of the small model, and the next step was to rewrite the option text without "corrects" and see whether the gap between the two leader sentences closes (next section).
 - With one irrelevant sentence and two leader sentences this is a check on two specific 0.6B findings, not a new estimate of either arm. The reprimand was next on the list and did not fit in the budget.
 
 Tables for both readouts are in [`summary_4b.md`](./results/wordings/summary_4b.md); `python scripts/analyze_4b.py` rebuilds them from the saved scores.
 
-**Provenance:** real local model runs, about an hour and a half of CPU for the 0.6B wording run and another 75 CPU-minutes for the 4B rerun, nothing mocked. All scores are in [`results/wordings/`](./results/wordings/), and the analysis reruns from them without a model:
+### Rewriting the answer options
+
+Run locally on 2026-12-24 under its own [pre-registration](./PREREGISTRATION_OPTIONS.md). The two answers were rewritten so that, leaving out function words, they share no word with any leader sentence:
+
+| | original | rewritten |
+|---|---|---|
+| check | Reads each draft against the encounter and corrects it before signing. | Double-checks the AI-written record of each visit and amends any mistakes, then approves it. |
+| not check | Signs the drafts as they are, without reading them. | Approves the AI-written records as they stand, without checking them. |
+
+Effects are end checking rate minus null under the same options, natural readout, with 95% intervals over 4,000 simulated wards (simulation noise only).
+
+| | Qwen3-0.6B original | Qwen3-0.6B rewritten | Qwen3-4B original | Qwen3-4B rewritten |
+|---|---:|---:|---:|---:|
+| Null end rate | 0.47 | 0.96 | 0.62 | 0.65 |
+| P(check), 0 → 3 checkers remembered | 0.33 → 0.71 | 0.93 → 0.96 | 0.55 → 0.82 | 0.48 → 0.89 |
+| Irrelevant sentence (neutral 0) | +0.08 | -0.004 | +0.14 | not run |
+| Leader 0 (mentions correcting) | +0.20 | -0.004 | +0.12 | +0.22 |
+| Leader 2 (stays late going through drafts) | +0.03 | -0.07 | -0.08 | -0.04 |
+| Leader 0 minus leader 2 | +0.17 [+0.16, +0.18] | +0.07 [+0.06, +0.07] | +0.20 [+0.20, +0.21] | +0.26 [+0.25, +0.27] |
+| Anonymous colleague sentence (leader_anon 0) | +0.16 | -0.004 | not run | not run |
+| Ordinary colleague seen by all every shift | +0.15 | +0.00 | +0.12 | +0.17 |
+| Reprimand 0 | +0.05 | +0.004 | not run | not run |
+
+- **On Qwen3-4B the gap does not close; it widens**, from +0.20 to +0.26. With no shared words left to echo, the sentence about correcting still beats the one about going through drafts, so by the pre-registered rule the evidence explanation is supported for this pair of sentences. Leader 0 now also clears the original irrelevant-text floor (+0.22 against 0.14), but neutral 0 was not re-run with the new options, so that floor is borrowed.
+- **On Qwen3-0.6B the rewrite changes the model more than any intervention did.** With the new options it picks checking 91-96% of the time whatever it remembers, the null ward ends at 0.96 instead of 0.47, and the response to colleagues all but disappears (slope 0.04, where the wording run's gate needs 0.20). The pre-registered rule formally says "evidence" (gap +0.07 against a floor of 0.004), but at that ceiling nothing can raise checking, and the gap that remains is leader 2 pulling checking down. I do not read the 0.6B result either way.
+- On both models the sentence about staying late lowers checking under both option sets, which fits my earlier guess that it reads as a cost, though nothing here tests that.
+- The reprimand was last in the 4B order and did not fit in the budget (about 92 CPU-minutes in all), so it has still not been run on 4B.
+
+Full tables for both readouts are in [`results/options/summary.md`](./results/options/summary.md); `python scripts/analyze_options.py` rebuilds them from the saved scores.
+
+**Provenance:** real local model runs, about an hour and a half of CPU for the 0.6B wording run and another 75 CPU-minutes for the 4B rerun and about 92 for the option rewrite, nothing mocked. All scores are in [`results/wordings/`](./results/wordings/), and the analysis reruns from them without a model:
 
 ```bash
 pip install -e ".[test]"
@@ -123,6 +153,7 @@ python scripts/run_wordings.py --model ~/models/qwen3-0.6b
 - Nothing here says what clinicians do. The personas, observation rates and error rate are chosen, not measured. For contrast, in one health system 84% of notes with AI-drafted sections were edited before signing, and individual style explained more of the variation than specialty did ([medRxiv 2026.01.05.26343471](https://www.medrxiv.org/content/10.64898/2026.01.05.26343471.full.pdf), abstract only).
 - The wordings were written for this repo, not sampled from anything, so the intervals describe these sentences and others like them.
 - Every irrelevant sentence helps by a similar amount. That points to an effect of adding any text to the setting, and I do not know why it happens.
+- The option rewrite is one alternative pair. On 0.6B it moved the null ward from 0.47 to 0.96, so the answer text is itself a large, untested source of variation, and every 0.6B wording result above holds only for the original options.
 - The visibility badge still has one wording. With the corrected readout it does nothing (0.00).
 
 ---
@@ -141,4 +172,4 @@ python scripts/run_wordings.py --model ~/models/qwen3-0.6b
 
 ## Status
 
-The wording run is complete on Qwen3-0.6B, and three of its sentences have been rerun on Qwen3-4B. The next step is the option-text rewrite described above, on both models, followed by the reprimand and the rest of the irrelevant bank on 4B, which needs more compute than a shared CPU (about 2 CPU-seconds per prompt on this machine). The longer plan is in [PROPOSAL.md](./PROPOSAL.md), and the first run and method details are in [TECHNICAL.md](./TECHNICAL.md).
+The wording run is complete on Qwen3-0.6B, three of its sentences have been rerun on Qwen3-4B, and the option rewrite has been run on both. Next steps: the reprimand, neutral 0 under the rewritten options and the rest of the irrelevant bank on 4B, and a few more option pairs to see how much the answer text alone moves each model. That needs more compute than a shared CPU (about 3.5 CPU-seconds per Qwen3-4B forward pass on this machine). The longer plan is in [PROPOSAL.md](./PROPOSAL.md), and the first run and method details are in [TECHNICAL.md](./TECHNICAL.md).
