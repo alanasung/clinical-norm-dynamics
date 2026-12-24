@@ -16,6 +16,9 @@ ap.add_argument("--threads", type=int, default=4)
 ap.add_argument("--batch", type=int, default=10)
 ap.add_argument("--half", action="store_true", help="first half of each bank (the 1.7B models)")
 ap.add_argument("--null-only", action="store_true", help="score only the null arm, for the W0 gate")
+ap.add_argument("--only", help="comma-separated arm:index wordings, scored one at a time in this order")
+ap.add_argument("--cpu-budget", type=float, help="CPU minutes; with --only, a wording starts only if it should finish in time")
+ap.add_argument("--unmapped", action="store_true", help="read weights into owned memory instead of mapping them")
 args = ap.parse_args()
 
 tag = os.path.basename(os.path.normpath(args.model))
@@ -41,30 +44,54 @@ for arm, sentences in [("leader", wordings.LEADER), ("inert", wordings.LEADER_IN
 if args.null_only:
     jobs = jobs[:1]
 
-groups = defaultdict(list)
-for arm, wording, text, special in jobs:
-    for (agent, mem), prompt in table.prompts(text, special).items():
-        if (arm, wording, agent, mem) in done:
-            continue
-        head = prompt[: prompt.index(PREFIX_MARKER)]
-        for flipped, (rotated, _) in enumerate(rotated_prompts(prompt)):
-            groups[head].append(((arm, wording, agent, mem), flipped, rotated[: -len(ANSWER_TAIL)]))
+if args.only:
+    by_key = {(arm, str(wording)): (arm, wording, text, special) for arm, wording, text, special in jobs}
+    batches = [[by_key[tuple(key.split(":"))]] for key in args.only.split(",")]
+else:
+    batches = [jobs]
 
-scorer = BatchChoiceScorer(args.model, threads=args.threads)
-total, n, t0 = sum(map(len, groups.values())), 0, time.time()
+
+def group(batch):
+    groups = defaultdict(list)
+    for arm, wording, text, special in batch:
+        for (agent, mem), prompt in table.prompts(text, special).items():
+            if (arm, wording, agent, mem) in done:
+                continue
+            head = prompt[: prompt.index(PREFIX_MARKER)]
+            for flipped, (rotated, _) in enumerate(rotated_prompts(prompt)):
+                groups[head].append(((arm, wording, agent, mem), flipped, rotated[: -len(ANSWER_TAIL)]))
+    return groups
+
+
+blocks = [group(batch) for batch in batches]
+
+
+def score_group(items, f, n):
+    scores = scorer.score([body for _, _, body in items], args.batch)
+    got = defaultdict(dict)
+    for (key, flipped, _), score in zip(items, scores):
+        got[key][flipped] = score
+    for key, by_order in got.items():
+        rec = dict(zip(("arm", "wording", "agent", "memory"), key))
+        for readout in ("natural", "forced"):
+            (a0, b0), (a1, b1) = by_order[0][readout], by_order[1][readout]
+            rec[readout] = round((a0 / (a0 + b0) + b1 / (a1 + b1)) / 2, 5)
+            rec[f"{readout}_mass"] = round((a0 + b0 + a1 + b1) / 2, 5)
+        f.write(json.dumps(rec) + "\n")
+    f.flush()
+    n += len(items)
+    print(f"{n}/{total} passes, {time.time() - t0:.0f}s", flush=True)
+    return n
+
+
+scorer = BatchChoiceScorer(args.model, threads=args.threads, unmapped=args.unmapped)
+total, n, t0 = sum(len(g) for groups in blocks for g in groups.values()), 0, time.time()
+items_by_block = [list(groups.values()) for groups in blocks]
 with open(path, "a") as f:
-    for items in groups.values():
-        scores = scorer.score([body for _, _, body in items], args.batch)
-        got = defaultdict(dict)
-        for (key, flipped, _), score in zip(items, scores):
-            got[key][flipped] = score
-        for key, by_order in got.items():
-            rec = dict(zip(("arm", "wording", "agent", "memory"), key))
-            for readout in ("natural", "forced"):
-                (a0, b0), (a1, b1) = by_order[0][readout], by_order[1][readout]
-                rec[readout] = round((a0 / (a0 + b0) + b1 / (a1 + b1)) / 2, 5)
-                rec[f"{readout}_mass"] = round((a0 + b0 + a1 + b1) / 2, 5)
-            f.write(json.dumps(rec) + "\n")
-        f.flush()
-        n += len(items)
-        print(f"{n}/{total} passes, {time.time() - t0:.0f}s", flush=True)
+    for block in items_by_block:
+        size = sum(map(len, block))
+        if args.cpu_budget and n and time.process_time() * (1 + size / n) > args.cpu_budget * 60:
+            print(f"stopping before a block of {size} passes: it would exceed the CPU budget", flush=True)
+            break
+        for items in block:
+            n = score_group(items, f, n)

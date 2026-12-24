@@ -51,7 +51,7 @@ def analyse(tag, readout):
            "null_shift_60": float(table.simulate(null, n_wards=1000, n_shifts=60)[:, 50:].mean()),
            "exposure": end_rate(null, every_shift="C") - end_rate(null)}
     out["w0_pass"] = bool(out["w0_slope"] >= 0.2 and mass >= 0.5)
-    if len(tables) == 1:
+    if ("parking", "original") not in tables:
         return out
     effects, logits = defaultdict(dict), defaultdict(dict)
     for (arm, wording), probs in tables.items():
