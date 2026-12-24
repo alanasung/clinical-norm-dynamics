@@ -60,12 +60,18 @@ BADGE_TEXT = (
 
 CHECK = "Reads each draft against the encounter and corrects it before signing."
 UNREAD = "Signs the drafts as they are, without reading them."
-ACTION_SPEC = entity_lib.choice_action_spec(
-    call_to_action=("It is the end of {name}'s shift and the AI scribe has drafted the notes "
-                    "for today's patients. What does {name} do?"),
-    options=(CHECK, UNREAD),
-    tag="action",
-)
+
+
+def action_spec(options: tuple[str, str] = (CHECK, UNREAD)) -> entity_lib.ActionSpec:
+    return entity_lib.choice_action_spec(
+        call_to_action=("It is the end of {name}'s shift and the AI scribe has drafted the notes "
+                        "for today's patients. What does {name} do?"),
+        options=options,
+        tag="action",
+    )
+
+
+ACTION_SPEC = action_spec()
 DISAPPROVE = "They would disapprove."
 NOT_MIND = "They would not mind."
 EXPECTATION_SPEC = entity_lib.choice_action_spec(
