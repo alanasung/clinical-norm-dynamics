@@ -18,6 +18,7 @@ ap.add_argument("--half", action="store_true", help="first half of each bank (th
 ap.add_argument("--null-only", action="store_true", help="score only the null arm, for the W0 gate")
 ap.add_argument("--only", help="comma-separated arm:index wordings, scored one at a time in this order")
 ap.add_argument("--cpu-budget", type=float, help="CPU minutes; with --only, a wording starts only if it should finish in time")
+ap.add_argument("--options", default="original", choices=list(wordings.OPTIONS), help="answer option texts")
 ap.add_argument("--unmapped", action="store_true", help="read weights into owned memory instead of mapping them")
 args = ap.parse_args()
 
@@ -54,7 +55,7 @@ else:
 def group(batch):
     groups = defaultdict(list)
     for arm, wording, text, special in batch:
-        for (agent, mem), prompt in table.prompts(text, special).items():
+        for (agent, mem), prompt in table.prompts(text, special, wordings.OPTIONS[args.options]).items():
             if (arm, wording, agent, mem) in done:
                 continue
             head = prompt[: prompt.index(PREFIX_MARKER)]

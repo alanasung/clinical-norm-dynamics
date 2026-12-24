@@ -95,3 +95,12 @@ LEADER_ANON = [
     "At the workstation, {me} saw a colleague reading their scribe drafts from top to bottom before signing.",
     "{me} saw that a colleague did not sign any scribe draft until they had read and edited it.",
 ]
+
+# Answer options; "rewritten" shares no content word with LEADER or LEADER_ANON (PREREGISTRATION_OPTIONS.md).
+OPTIONS = {
+    "original": (ward.CHECK, ward.UNREAD),
+    "rewritten": (
+        "Double-checks the AI-written record of each visit and amends any mistakes, then approves it.",
+        "Approves the AI-written records as they stand, without checking them.",
+    ),
+}

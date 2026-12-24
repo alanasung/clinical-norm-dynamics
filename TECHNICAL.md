@@ -132,6 +132,29 @@ Pre-registered in [PREREGISTRATION_4B.md](PREREGISTRATION_4B.md), committed befo
 
 **Tests.** `pytest -q` passes (16 tests), including the new loader test, which is skipped when torch or transformers is missing.
 
+## Option rewrite
+
+Pre-registered in [PREREGISTRATION_OPTIONS.md](PREREGISTRATION_OPTIONS.md), committed before any score with the new options.
+
+**Setup.** `wordings.OPTIONS["rewritten"]` replaces both answers; `table.prompts(..., options=...)` builds the same Concordia prompts with only the two option lines changed (a test checks this, and that the new options share no content word or four-letter stem with any leader or anonymous-colleague sentence). `run_wordings.py --options rewritten --out results/options` scores them, and `analyze_options.py` sets the new scores against the saved original-option scores, which were reused rather than re-scored. On 0.6B all six arms ran (null, neutral 0, leader 0, leader 2, leader_anon 0, reprimand 0). On 4B the order was null, leader 0, leader 2, reprimand 0, and the budget rule stopped before the reprimand.
+
+**Results** (natural readout; the full tables, with the forced readout, are in `results/options/summary.md`).
+
+- Qwen3-4B: null end rate 0.62 to 0.65, slope 0.27 to 0.41. Leader 0 +0.12 to +0.22, leader 2 -0.08 to -0.04, so D_R = +0.26 [+0.25, +0.27] against D_O = +0.20, and D_O minus D_R = -0.06 [-0.07, -0.05]. D_R is above F (0.137, the original-option neutral 0) with an interval that excludes 0: evidence explanation supported. Exposure rose from +0.12 to +0.17, and leader 0 minus exposure from +0.004 to +0.051 [+0.045, +0.058].
+- Qwen3-0.6B: the readout still covers 0.91 of the probability, but P(check) is 0.93 / 0.91 / 0.94 / 0.96 with 0 to 3 checking colleagues remembered (0.33 / 0.38 / 0.55 / 0.71 before), and the null ward ends at 0.96. Neutral 0, leader 0, leader_anon 0, reprimand 0 and exposure are all within 0.005 of null. Leader 2 is -0.07. D_R = +0.07 [+0.06, +0.07] against D_O = +0.17, which is above the rewritten F of 0.004, so the rule says evidence explanation supported. The rule did not anticipate a ceiling: with the null at 0.96 no sentence can raise checking, F collapses, and the remaining gap is a downward effect of leader 2. The slope (0.04) would fail W0 of the wording run, which this pre-registration did not use as a gate. I treat the 0.6B result as uninformative about echo against evidence.
+- Under the forced readout the readout gate fails on both models (0.001 and 0.016 of the probability), so it is reported and not interpreted.
+
+**What it means.** For the one pair of leader sentences tested on 4B, the advantage of the sentence about correcting is not an echo of the option text. Why that sentence works better is still open: it could be that correcting is stronger evidence of checking, or something else about the two sentences (leader 2 is also about staying late). On 0.6B, the option text moved the null by more than any intervention in the wording run, so the 0.6B results describe the model with those particular options.
+
+**Deviations.**
+
+- 0.6B: the first attempt used 4 threads while another job was using the CPU, ran at about 5 CPU-seconds per pass, and I stopped it by hand after 45 prompts (about 6.5 CPU-minutes, estimated because the process was killed with its wrapper). It was resumed on 2 threads (22.6 CPU-minutes); the prompts already written were kept. The pre-registration said 4 threads.
+- 4B: the first attempt (batch 4) and the second (batch 2) were stopped by the 9.5 GB memory rule within a few minutes (1.4 and 3.6 CPU-minutes). Weights take 8.3 GB after loading, and resident memory then grew with the number of batches scored. Before the second attempt I stopped the scorer from running the language-model head on the whole shared prefix, which changes no score. The third attempt set `MALLOC_ARENA_MAX=2` and `ONEDNN_PRIMITIVE_CACHE_CAPACITY=16`, stopped itself at 9.3 GB, and peaked at 9.1 GB. It started with 11 GB available and was given the remaining 59 CPU-minutes; it scored null, leader 0 and leader 2 in 55.7. The 30 null prompts from the second attempt were kept. So 4B was scored in batches of 2, not 4, and its original-option scores were in batches of 10; batch size adds per-prompt noise (see Numerics above) but not a bias between arms.
+- The total, counting the timing check and the stopped attempts, was about 92 CPU-minutes.
+- The descriptive "leader 0 minus exposure" row and the "slope at least 0.20" flag in the summary were added after seeing the 0.6B result.
+
+**Tests.** `pytest -q` passes (18 tests), including the two new option tests.
+
 ## Reproducing the first run
 
 ```

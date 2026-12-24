@@ -28,11 +28,14 @@ class _Recorder(MockChoiceModel):
         return [1.0] + [0.0] * (len(responses) - 1)
 
 
-def prompts(extra_text: str = "", special: str | None = None) -> dict[tuple[str, str], str]:
+def prompts(extra_text: str = "", special: str | None = None,
+            options: tuple[str, str] = (ward.CHECK, ward.UNREAD)) -> dict[tuple[str, str], str]:
     """Concordia prompt for each (agent, memory); X marks the special observation.
 
-    With `special` set, only memories that contain it are returned.
+    With `special` set, only memories that contain it are returned. `options`
+    are the checking and the unread answer, in that order.
     """
+    spec = ward.action_spec(options)
     cond = ward.Condition("table", extra_text=f" {extra_text}" if extra_text else "")
     sentence = {"C": ward.OBS_CHECK, "U": ward.OBS_UNREAD, "X": special}
     out = {}
@@ -44,7 +47,7 @@ def prompts(extra_text: str = "", special: str | None = None) -> dict[tuple[str,
             agent = ward.build_agent(name, cond, rec, history_length=HISTORY)
             for s in mem:
                 agent.observe(sentence[s].format(me=name))
-            agent.act(ward.ACTION_SPEC)
+            agent.act(spec)
             out[name, mem] = rec.prompt
     return out
 
