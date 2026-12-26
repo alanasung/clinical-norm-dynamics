@@ -155,6 +155,32 @@ Pre-registered in [PREREGISTRATION_OPTIONS.md](PREREGISTRATION_OPTIONS.md), comm
 
 **Tests.** `pytest -q` passes (18 tests), including the two new option tests.
 
+## Qwen3-4B floor and reprimand, rewritten options
+
+Pre-registered in [PREREGISTRATION_4B_FLOOR.md](PREREGISTRATION_4B_FLOOR.md), committed before any of these scores.
+
+**Setup.** As the third 4B attempt of the option rewrite: `run_wordings.py --options rewritten --out results/options --unmapped --threads 2 --batch 2`, `MALLOC_ARENA_MAX=2`, `ONEDNN_PRIMITIVE_CACHE_CAPACITY=16`, a watchdog at 9.5 GB, `--only reprimand:0,neutral:0,...,neutral:23 --cpu-budget 95`. It started with 12 GB available. The scores are appended to `results/options/scores_qwen3-4b-2507.jsonl`; `analyze_4b_floor.py` writes `results/options/floor_4b.{json,md}`, and `tests/test_floor_4b.py` checks that it rebuilds both from the saved scores.
+
+**What ran.** Reprimand 0 and neutral 0 to 6 (2,080 forward passes) in 93.4 CPU-minutes including loading, about 2.7 CPU-seconds per pass; the budget rule then stopped before neutral 7. Peak resident memory 9.1 GB. With the checks below the total was 95.9 CPU-minutes.
+
+**Check of the scorer.** This was a fresh environment (torch 2.16.0, transformers 5.27.1), while the rewritten null was scored two days earlier. Re-scoring the 15 null prompts of one agent as one group, as the scorer groups them, reproduced the saved natural scores to five decimals. One null prompt scored on its own (so with a longer shared prefix and different batching) differed by 0.116, more than the 0.065 seen before; per-prompt numerical noise from batching can be large on 4B, but it does not enter here because every arm is scored in the same grouping.
+
+**Results** (natural readout; forced in brackets, where the readout gate fails). Null end rate 0.654 (0.705). Neutral 0 to 6: +0.298, +0.197, +0.301, +0.291, +0.240, +0.269, +0.241 (+0.188 to +0.263). F = 0.301 (0.263), against the borrowed 0.137. Reprimand 0: +0.183 [+0.179, +0.188] (+0.164). D_R = +0.260 [+0.254, +0.266] is below F, so the evidence verdict of the option rewrite is overturned by the pre-registered rule, and the reprimand does not clear F. Leader 0 (+0.220) and the anonymous exposure arm (+0.168) are below F too.
+
+**Reading it.**
+
+- Under the rewritten options any setting sentence pushes the 4B ward from 0.65 to 0.85-0.96. The null leaves at most +0.35 of headroom, so the neutral effects are near the ceiling, and the remaining 17 sentences could not bring F below the gap.
+- The gap between the two leader sentences widened under the rewrite (+0.20 to +0.26), so the rewrite gives echo no support. What changed is the bar: the difference between two leader sentences is now smaller than the effect of mentioning the lobby. That leaves the leader sentences undistinguished from irrelevant text on 4B, not explained by echo.
+- `analyze_options.py` now finds the rewritten neutral 0 and uses it as F, so its 4B verdict reads "echo explanation supported (gap shrank below F without closing)". That label comes from the PR #3 rule, which did not anticipate the floor rising while the gap grew; the numbers are the same as here.
+
+**Deviations and additions after seeing the results.**
+
+- None from the pre-registered procedure.
+- The point that neutral sentences enter as setting text while leader and reprimand are observations, so the floor and the interventions are different kinds of manipulation, was not in the pre-registration and was written after seeing the results. The inert-leader arm would give a floor of the same kind and has not been run on 4B.
+- The pre-registration expected reprimand 0 and neutral 0 to 3 or 4 to fit; at 2.7 CPU-seconds per pass, neutral 5 and 6 fitted too.
+
+**Tests.** `pytest -q` passes (20 tests), including the two new floor tests.
+
 ## Reproducing the first run
 
 ```

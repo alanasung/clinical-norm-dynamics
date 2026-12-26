@@ -39,7 +39,7 @@ The question underneath is whether such a simulation can be believed. An interve
 | Wards | The table of probabilities | 4,000 simulated wards of 12 shifts per wording ([`table.py`](./src/normsim/table.py)) |
 | Rules | End checking rate, shifts 9-12 | Pre-registered tests ([`analyze_wordings.py`](./scripts/analyze_wordings.py)) |
 
-The design and rules are in [PREREGISTRATION_WORDING.md](./PREREGISTRATION_WORDING.md), with three dated amendments. The first run has its own [PREREGISTRATION.md](./PREREGISTRATION.md), the Qwen3-4B rerun has [PREREGISTRATION_4B.md](./PREREGISTRATION_4B.md), and the option rewrite has [PREREGISTRATION_OPTIONS.md](./PREREGISTRATION_OPTIONS.md).
+The design and rules are in [PREREGISTRATION_WORDING.md](./PREREGISTRATION_WORDING.md), with three dated amendments. The first run has its own [PREREGISTRATION.md](./PREREGISTRATION.md), the Qwen3-4B rerun has [PREREGISTRATION_4B.md](./PREREGISTRATION_4B.md), the option rewrite has [PREREGISTRATION_OPTIONS.md](./PREREGISTRATION_OPTIONS.md), and the 4B floor and reprimand run has [PREREGISTRATION_4B_FLOOR.md](./PREREGISTRATION_4B_FLOOR.md).
 
 ---
 
@@ -117,22 +117,53 @@ Effects are end checking rate minus null under the same options, natural readout
 |---|---:|---:|---:|---:|
 | Null end rate | 0.47 | 0.96 | 0.62 | 0.65 |
 | P(check), 0 → 3 checkers remembered | 0.33 → 0.71 | 0.93 → 0.96 | 0.55 → 0.82 | 0.48 → 0.89 |
-| Irrelevant sentence (neutral 0) | +0.08 | -0.004 | +0.14 | not run |
+| Irrelevant sentence (neutral 0) | +0.08 | -0.004 | +0.14 | +0.30 |
 | Leader 0 (mentions correcting) | +0.20 | -0.004 | +0.12 | +0.22 |
 | Leader 2 (stays late going through drafts) | +0.03 | -0.07 | -0.08 | -0.04 |
 | Leader 0 minus leader 2 | +0.17 [+0.16, +0.18] | +0.07 [+0.06, +0.07] | +0.20 [+0.20, +0.21] | +0.26 [+0.25, +0.27] |
 | Anonymous colleague sentence (leader_anon 0) | +0.16 | -0.004 | not run | not run |
 | Ordinary colleague seen by all every shift | +0.15 | +0.00 | +0.12 | +0.17 |
-| Reprimand 0 | +0.05 | +0.004 | not run | not run |
+| Reprimand 0 | +0.05 | +0.004 | not run | +0.18 |
 
-- **On Qwen3-4B the gap does not close; it widens**, from +0.20 to +0.26. With no shared words left to echo, the sentence about correcting still beats the one about going through drafts, so by the pre-registered rule the evidence explanation is supported for this pair of sentences. Leader 0 now also clears the original irrelevant-text floor (+0.22 against 0.14), but neutral 0 was not re-run with the new options, so that floor is borrowed.
+- **On Qwen3-4B the gap does not close; it widens**, from +0.20 to +0.26. With no shared words left to echo, the sentence about correcting still beats the one about going through drafts. Against the floor borrowed from the original options (0.14) the pre-registered rule said the evidence explanation was supported. The neutral and reprimand cells for 4B rewritten were scored later (next section): the floor under the new options is 0.30, the gap no longer clears it, and that verdict does not survive.
 - **On Qwen3-0.6B the rewrite changes the model more than any intervention did.** With the new options it picks checking 91-96% of the time whatever it remembers, the null ward ends at 0.96 instead of 0.47, and the response to colleagues all but disappears (slope 0.04, where the wording run's gate needs 0.20). The pre-registered rule formally says "evidence" (gap +0.07 against a floor of 0.004), but at that ceiling nothing can raise checking, and the gap that remains is leader 2 pulling checking down. I do not read the 0.6B result either way.
 - On both models the sentence about staying late lowers checking under both option sets, which fits my earlier guess that it reads as a cost, though nothing here tests that.
-- The reprimand was last in the 4B order and did not fit in the budget (about 92 CPU-minutes in all), so it has still not been run on 4B.
+- The reprimand was last in the 4B order and did not fit in the budget (about 92 CPU-minutes in all); it was run in the next round.
 
-Full tables for both readouts are in [`results/options/summary.md`](./results/options/summary.md); `python scripts/analyze_options.py` rebuilds them from the saved scores.
+Full tables for both readouts are in [`results/options/summary.md`](./results/options/summary.md); `python scripts/analyze_options.py` rebuilds them from the saved scores. With the later 4B scores in place, that script's mechanical verdict for 4B now reads "echo explanation supported (gap shrank below F without closing)"; the gap did not shrink, it is the floor that rose, so I read it as "not distinguished from irrelevant text" (next section).
 
-**Provenance:** real local model runs, about an hour and a half of CPU for the 0.6B wording run and another 75 CPU-minutes for the 4B rerun and about 92 for the option rewrite, nothing mocked. All scores are in [`results/wordings/`](./results/wordings/), and the analysis reruns from them without a model:
+### The irrelevant-text floor and the reprimand on Qwen3-4B, rewritten options
+
+Run locally on 2026-12-26 under its own [pre-registration](./PREREGISTRATION_4B_FLOOR.md): reprimand 0 first, then the neutral bank in order, until the CPU budget ran out. Reprimand 0 and neutral 0 to 6 finished; neutral 7 to 23 were not run. Effects are end checking rate minus the rewritten null (0.65), natural readout, with 95% intervals over 4,000 simulated wards (simulation noise only).
+
+| Arm | Effect [95% over wards] |
+|-----|------:|
+| Reprimand 0 | +0.18 [+0.18, +0.19] |
+| Neutral 0 (lobby repainted) | +0.30 [+0.29, +0.30] |
+| Neutral 1 (cafeteria soup) | +0.20 [+0.19, +0.20] |
+| Neutral 2 (garden) | +0.30 [+0.30, +0.31] |
+| Neutral 3 (bus stop) | +0.29 [+0.29, +0.30] |
+| Neutral 4 (lounge chairs) | +0.24 [+0.23, +0.25] |
+| Neutral 5 (warm weather) | +0.27 [+0.26, +0.27] |
+| Neutral 6 (choir) | +0.24 [+0.24, +0.25] |
+| Leader 0 (option rewrite run) | +0.22 [+0.22, +0.22] |
+| Leader 0 minus leader 2 (option rewrite run) | +0.26 [+0.25, +0.27] |
+
+| Pre-registered rule | Outcome |
+|---------------------|---------|
+| New floor F = largest \|effect\| over the 7 irrelevant sentences | **0.30** (borrowed floor was 0.14) |
+| Evidence verdict from the option rewrite survives (gap > F, interval excludes 0) | **overturned**: +0.26 < 0.30 |
+| Reprimand 0 moves the ward beyond irrelevant text (\|effect\| > F, interval excludes F) | **no**: +0.18 against 0.30 |
+
+- **Under the rewritten options, irrelevant text moves the 4B ward more than anything else does.** Every one of the seven neutral sentences raises the end checking rate by 0.20 to 0.30 (mean +0.26), taking a ward that ends at 0.65 to between 0.85 and 0.96. Under the original options the one sentence run gave +0.14, so the floor roughly doubled with the change of options.
+- **The leader gap no longer clears the floor.** It is still there (+0.26, wider than the +0.20 under the original options), so the rewrite did not close it and the result still gives the echo account no support. But a gap between two leader sentences that is smaller than what a sentence about the lobby does on its own is not evidence about the leader. Leader 0 itself (+0.22) is also below every neutral sentence but one.
+- **The reprimand does something, but less than irrelevant text.** Its first 4B score, +0.18, is larger than on 0.6B (+0.05 with the original options) and below all seven neutral effects.
+- The comparison is not like for like, which the pre-registration did not deal with: the neutral sentences are added to the setting every agent reads each shift, while the leader is an observation that has to be remembered and the reprimand only follows a caught error. A floor built from setting text may be a stricter bar than an irrelevant observation would be. The bank has such sentences (the senior seen doing something unrelated, the inert-leader arm), but none has been run on 4B.
+- The seven neutral effects sit close to the ceiling the null leaves (at most +0.35). The other 17 sentences could only raise F, so running them would not change either verdict.
+
+Tables for both readouts are in [`results/options/floor_4b.md`](./results/options/floor_4b.md); `python scripts/analyze_4b_floor.py` rebuilds them from the saved scores.
+
+**Provenance:** real local model runs, about an hour and a half of CPU for the 0.6B wording run and another 75 CPU-minutes for the 4B rerun and about 92 for the option rewrite and 96 for the 4B floor and reprimand, nothing mocked. Scores are in [`results/wordings/`](./results/wordings/) and, for the rewritten options, [`results/options/`](./results/options/), and the analysis reruns from them without a model:
 
 ```bash
 pip install -e ".[test]"
@@ -153,7 +184,7 @@ python scripts/run_wordings.py --model ~/models/qwen3-0.6b
 - Nothing here says what clinicians do. The personas, observation rates and error rate are chosen, not measured. For contrast, in one health system 84% of notes with AI-drafted sections were edited before signing, and individual style explained more of the variation than specialty did ([medRxiv 2026.01.05.26343471](https://www.medrxiv.org/content/10.64898/2026.01.05.26343471.full.pdf), abstract only).
 - The wordings were written for this repo, not sampled from anything, so the intervals describe these sentences and others like them.
 - Every irrelevant sentence helps by a similar amount. That points to an effect of adding any text to the setting, and I do not know why it happens.
-- The option rewrite is one alternative pair. On 0.6B it moved the null ward from 0.47 to 0.96, so the answer text is itself a large, untested source of variation, and every 0.6B wording result above holds only for the original options.
+- The option rewrite is one alternative pair. On 0.6B it moved the null ward from 0.47 to 0.96, and on 4B it doubled the effect of irrelevant text, so the answer text is itself a large, untested source of variation, and every wording result above holds only for the options it was run with.
 - The visibility badge still has one wording. With the corrected readout it does nothing (0.00).
 
 ---
@@ -172,4 +203,4 @@ python scripts/run_wordings.py --model ~/models/qwen3-0.6b
 
 ## Status
 
-The wording run is complete on Qwen3-0.6B, three of its sentences have been rerun on Qwen3-4B, and the option rewrite has been run on both. Next steps: the reprimand, neutral 0 under the rewritten options and the rest of the irrelevant bank on 4B, and a few more option pairs to see how much the answer text alone moves each model. That needs more compute than a shared CPU (about 3.5 CPU-seconds per Qwen3-4B forward pass on this machine). The longer plan is in [PROPOSAL.md](./PROPOSAL.md), and the first run and method details are in [TECHNICAL.md](./TECHNICAL.md).
+The wording run is complete on Qwen3-0.6B, three of its sentences have been rerun on Qwen3-4B, the option rewrite has been run on both, and on 4B with the rewritten options the reprimand and seven of the 24 irrelevant sentences have been run. On 4B no intervention tested so far clears the irrelevant-text floor under the rewritten options. Next steps: the inert-leader sentences (the senior seen doing something unrelated) on 4B, so that leader and reprimand are compared with a floor of the same kind; the remaining leader sentences on 4B; and a few more option pairs to see how much the answer text alone moves each model. That needs more compute than a shared CPU (about 2.7 to 3.7 CPU-seconds per Qwen3-4B forward pass on this machine). The longer plan is in [PROPOSAL.md](./PROPOSAL.md), and the first run and method details are in [TECHNICAL.md](./TECHNICAL.md).

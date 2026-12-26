@@ -4,3 +4,8 @@ qwen3-0.6b resumed, 2 threads, batch 10: exit 0 cpu_min 22.6 peak_rss_gb 4.24
 qwen3-4b-2507 attempt 1, batch 4: RSS 9.53 GB above limit, stopping exit -9 cpu_min 1.4 peak_rss_gb 9.53 
 qwen3-4b-2507 attempt 2, batch 2: RSS 9.50 GB above limit, stopping exit -9 cpu_min 3.6 peak_rss_gb 9.50 
 qwen3-4b-2507 attempt 3, batch 2, ONEDNN_PRIMITIVE_CACHE_CAPACITY=16: stopping before a block of 400 passes: it would exceed the CPU budget exit 0 cpu_min 55.7 peak_rss_gb 9.11 
+# 4b floor and reprimand, 2026-12-26 (PREREGISTRATION_4B_FLOOR.md)
+qwen3-4b-2507, batch 2, 2 threads, --cpu-budget 95, order reprimand:0, neutral:0..23: stopping before a block of 240 passes: it would exceed the CPU budget exit 0 cpu_min 93.4 peak_rss_gb 9.12
+qwen3-4b-2507 check, 8 null prompts of the first agent scored alone: exit 0 cpu_min 0.8 peak_rss_gb 8.96
+qwen3-4b-2507 check, 1 null prompt scored alone: exit 0 cpu_min 0.3 peak_rss_gb 8.83
+qwen3-4b-2507 check, the 15 null prompts of one agent scored as one group: exit 0 cpu_min 1.4 peak_rss_gb 8.99
