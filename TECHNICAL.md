@@ -159,7 +159,7 @@ Pre-registered in [PREREGISTRATION_OPTIONS.md](PREREGISTRATION_OPTIONS.md), comm
 
 Pre-registered in [PREREGISTRATION_4B_FLOOR.md](PREREGISTRATION_4B_FLOOR.md), committed before any of these scores.
 
-**Setup.** As the third 4B attempt of the option rewrite: `run_wordings.py --options rewritten --out results/options --unmapped --threads 2 --batch 2`, `MALLOC_ARENA_MAX=2`, `ONEDNN_PRIMITIVE_CACHE_CAPACITY=16`, a watchdog at 9.5 GB, `--only reprimand:0,neutral:0,...,neutral:23 --cpu-budget 95`. It started with 15 GB available. The scores are appended to `results/options/scores_qwen3-4b-2507.jsonl`; `analyze_4b_floor.py` writes `results/options/floor_4b.{json,md}`, and `tests/test_floor_4b.py` checks that it rebuilds both from the saved scores.
+**Setup.** As the third 4B attempt of the option rewrite: `run_wordings.py --options rewritten --out results/options --unmapped --threads 2 --batch 2`, `MALLOC_ARENA_MAX=2`, `ONEDNN_PRIMITIVE_CACHE_CAPACITY=16`, a watchdog at 9.5 GB, `--only reprimand:0,neutral:0,...,neutral:23 --cpu-budget 95`. It started with 12 GB available. The scores are appended to `results/options/scores_qwen3-4b-2507.jsonl`; `analyze_4b_floor.py` writes `results/options/floor_4b.{json,md}`, and `tests/test_floor_4b.py` checks that it rebuilds both from the saved scores.
 
 **What ran.** Reprimand 0 and neutral 0 to 6 (2,080 forward passes) in 93.4 CPU-minutes including loading, about 2.7 CPU-seconds per pass; the budget rule then stopped before neutral 7. Peak resident memory 9.1 GB. With the checks below the total was 95.9 CPU-minutes.
 
