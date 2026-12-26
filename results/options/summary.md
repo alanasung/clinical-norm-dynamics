@@ -56,16 +56,18 @@ Reprimand 0 beyond F under rewritten options: no.
 | P(check), 0 / 1 / 2 / 3 checkers remembered | 0.55 / 0.47 / 0.61 / 0.82 | 0.48 / 0.42 / 0.62 / 0.89 |
 | slope, 0 to 3 checkers | +0.268 | +0.406 |
 | null end rate | 0.624 | 0.654 |
-| neutral:0 | +0.137 [+0.132, +0.142] | not run |
+| neutral:0 | +0.137 [+0.132, +0.142] | +0.298 [+0.294, +0.303] |
 | leader:0 | +0.123 [+0.120, +0.127] | +0.220 [+0.215, +0.224] |
 | leader:2 | -0.076 [-0.080, -0.073] | -0.040 [-0.045, -0.036] |
+| reprimand:0 | not run | +0.183 [+0.179, +0.188] |
 | exposure (anonymous, every shift) | +0.120 [+0.116, +0.123] | +0.168 [+0.164, +0.173] |
 | leader 0 minus leader 2 | +0.200 [+0.195, +0.205] | +0.260 [+0.254, +0.266] |
 | leader 0 minus exposure | +0.004 [-0.001, +0.009] | +0.051 [+0.045, +0.058] |
 
-F = 0.137 (original neutral 0). Readout gate (at least 0.5 covered, rewritten null): passes. Rewritten slope at least 0.20 (W0 of the wording run, descriptive here): yes.
-Verdict: evidence explanation supported.
+F = 0.298 (rewritten neutral 0). Readout gate (at least 0.5 covered, rewritten null): passes. Rewritten slope at least 0.20 (W0 of the wording run, descriptive here): yes.
+Verdict: echo explanation supported (gap shrank below F without closing).
 Gap under original minus gap under rewritten options: -0.060 [-0.068, -0.052].
+Reprimand 0 beyond F under rewritten options: no.
 
 ## qwen3-4b-2507, forced readout
 
@@ -75,13 +77,15 @@ Gap under original minus gap under rewritten options: -0.060 [-0.068, -0.052].
 | P(check), 0 / 1 / 2 / 3 checkers remembered | 0.59 / 0.48 / 0.61 / 0.78 | 0.52 / 0.48 / 0.62 / 0.90 |
 | slope, 0 to 3 checkers | +0.185 | +0.378 |
 | null end rate | 0.615 | 0.705 |
-| neutral:0 | +0.099 [+0.094, +0.104] | not run |
+| neutral:0 | +0.099 [+0.094, +0.104] | +0.253 [+0.249, +0.258] |
 | leader:0 | +0.092 [+0.088, +0.095] | +0.142 [+0.138, +0.146] |
 | leader:2 | -0.076 [-0.079, -0.073] | -0.063 [-0.067, -0.058] |
+| reprimand:0 | not run | +0.164 [+0.160, +0.168] |
 | exposure (anonymous, every shift) | +0.095 [+0.091, +0.098] | +0.132 [+0.128, +0.137] |
 | leader 0 minus leader 2 | +0.168 [+0.163, +0.172] | +0.205 [+0.199, +0.211] |
 | leader 0 minus exposure | -0.003 [-0.008, +0.002] | +0.010 [+0.004, +0.016] |
 
-F = 0.099 (original neutral 0). Readout gate (at least 0.5 covered, rewritten null): fails. Rewritten slope at least 0.20 (W0 of the wording run, descriptive here): yes.
+F = 0.253 (rewritten neutral 0). Readout gate (at least 0.5 covered, rewritten null): fails. Rewritten slope at least 0.20 (W0 of the wording run, descriptive here): yes.
 Verdict: not interpreted (readout gate fails).
 Gap under original minus gap under rewritten options: -0.037 [-0.045, -0.030].
+Reprimand 0 beyond F under rewritten options: no.
