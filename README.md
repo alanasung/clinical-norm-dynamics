@@ -163,6 +163,12 @@ Run locally on 2026-12-26 under its own [pre-registration](./PREREGISTRATION_4B_
 
 Tables for both readouts are in [`results/options/floor_4b.md`](./results/options/floor_4b.md); `python scripts/analyze_4b_floor.py` rebuilds them from the saved scores.
 
+### A like-for-like floor from the inert-leader sentences: pre-registered, not yet run
+
+The floor above is built from setting text, while leader and reprimand are observations of a colleague. The inert-leader sentences (the same senior attending, seen in the same way, eating a sandwich or watering a plant) give a floor of the same kind. [PREREGISTRATION_4B_INERT.md](./PREREGISTRATION_4B_INERT.md) fixes the rules before any of them is scored: run them in bank order, take F_inert as the largest |effect|, and ask whether the leader gap, leader 0 and reprimand 0 clear it. [`analyze_4b_inert.py`](./scripts/analyze_4b_inert.py) applies those rules.
+
+No inert sentence has been scored yet. The attempt on 2026-12-29 ran on a machine with no native bfloat16 support, where a Qwen3-4B pass cost about 60 CPU-seconds instead of 2.7, so one sentence (400 passes) would have taken about 6.5 CPU-hours against a budget of 100 CPU-minutes. I stopped it after about 55 CPU-minutes, before the first group of 50 passes had finished, and kept no scores. Which way the result goes is open: on Qwen3-0.6B with the original options the inert sentences lowered checking slightly (mean -0.04), so a small F_inert is possible, but nothing has been measured on 4B.
+
 **Provenance:** real local model runs, about an hour and a half of CPU for the 0.6B wording run and another 75 CPU-minutes for the 4B rerun and about 92 for the option rewrite and 96 for the 4B floor and reprimand, nothing mocked. Scores are in [`results/wordings/`](./results/wordings/) and, for the rewritten options, [`results/options/`](./results/options/), and the analysis reruns from them without a model:
 
 ```bash
