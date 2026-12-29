@@ -181,6 +181,22 @@ Pre-registered in [PREREGISTRATION_4B_FLOOR.md](PREREGISTRATION_4B_FLOOR.md), co
 
 **Tests.** `pytest -q` passes (20 tests), including the two new floor tests.
 
+## Inert-leader observation floor on Qwen3-4B, rewritten options (not run)
+
+Pre-registered in [PREREGISTRATION_4B_INERT.md](PREREGISTRATION_4B_INERT.md), committed before any inert-leader prompt was scored on 4B.
+
+**Setup.** As the PR #4 floor run, with `--only inert:0,...,inert:7 --cpu-budget 95`: Qwen3-4B-Instruct-2507 safetensors from the `ai/qwen3` registry (tag `4b-instruct-2507-safetensors`, layer digests checked), torch 2.16.0+cpu, transformers 5.27.1, 2 threads, batch 2, `MALLOC_ARENA_MAX=2`, `ONEDNN_PRIMITIVE_CACHE_CAPACITY=16`, the 9.5 GB watchdog. It started with 15 GB available; a second 2-thread job ran alongside.
+
+**What happened.** After about 55 CPU-minutes the scorer was 46 passes into the first group of 50 (inert 0, first agent), about 60 CPU-seconds per pass against 2.7 in PR #4. Resident memory was 8.6 GB. The scorer's budget check only runs between sentences, so inert 0 alone would have run to about 400 CPU-minutes; I stopped it by hand and kept no scores. `results/options/scores_qwen3-4b-2507.jsonl` is unchanged.
+
+**Why it was slow.** This machine's CPU has AVX-512 but no native bfloat16 instructions. A matrix product of the size of one Qwen3-4B MLP layer ran at 16 GFLOP per CPU-second in bfloat16 and 64 in float32 on 2 threads. PR #4's 2.7 CPU-seconds per pass implies several hundred, which needs hardware bfloat16. Float32 weights (about 16 GB) do not fit under the memory limit, and a quantized model would not give scores comparable with the saved null, leader and neutral tables, so neither was tried.
+
+**What is ready.** `analyze_4b_inert.py` applies the pre-registered rules and writes `results/options/inert_4b.{json,md}`; it is checked by `tests/test_inert_4b.py` on the saved scores with leader 2 relabelled as inert 0, where it reproduces the PR #4 leader 2 effect, F = 0.301 and the PR #4 verdicts against F. Two further tests rebuild the tables from saved inert scores and are skipped until those exist. On a machine with native bfloat16 the pre-registered command should take about 18 CPU-minutes per sentence.
+
+**Deviations.** The pre-registered procedure was not carried out: no inert sentence was reached, so by its own rule no F_inert was computed and no verdict was applied. Nothing else was changed.
+
+**Tests.** `pytest -q`: 21 passed, 2 skipped (the two that need saved inert scores).
+
 ## Reproducing the first run
 
 ```
