@@ -197,6 +197,26 @@ Pre-registered in [PREREGISTRATION_4B_INERT.md](PREREGISTRATION_4B_INERT.md), co
 
 **Tests.** `pytest -q`: 21 passed, 2 skipped (the two that need saved inert scores).
 
+## Inert-leader observation floor on Qwen3-4B: float32 timing (not run)
+
+**Result.** Still no inert-leader sentence scored, so F_inert is undefined and the PR #4 verdicts against F = 0.301 stand. On this machine even inert 0 alone in float32 would cost about 120 to 150 CPU-minutes, at or above the 120 CPU-minute budget for this round, and all eight about 16 to 20 CPU-hours.
+
+**Setup.** Same CPU type as the stopped bfloat16 attempt (no AMX or avx512_bf16), 4 cores, with another job running alongside. `notes/time_4b_layer.py` builds one decoder layer with Qwen3-4B's shapes and random weights and times one group of 50 passes at the real prompt lengths (prefix 230 tokens, suffixes padded to 183), on 2 threads; the cost does not depend on the weight values. In bfloat16 it gives 65 CPU-seconds per pass, close to the 60 seen in the stopped run, which is a check on the method.
+
+| dtype | batch | CPU-s per pass | one inert sentence (400 passes) |
+|---|---:|---:|---:|
+| bfloat16 | 10 | 65.0 | about 7.2 CPU-hours |
+| float32 | 2 | 22.2 | about 148 CPU-min |
+| float32 | 10 | 22.4 | about 150 CPU-min |
+| float32 | 25 | 19.2 | about 128 CPU-min |
+| float32 | 50 | 17.9 | about 120 CPU-min |
+
+**What is ready.** Float32 Qwen3-4B weights take about 16 GB, so `StreamedChoiceScorer` in `lm.py` keeps one decoder layer in memory at a time: every prompt of a wording goes through layer 0, then layer 1, and so on, each layer read from the bfloat16 checkpoint and cast just before use. Each call into the layer is the one `BatchChoiceScorer` makes, and `tests/test_streamed_scorer.py` checks that the two give identical scores on a small random Qwen3 in float32 (on Qwen3-0.6B, two groups of 50 passes at batch 2 were also identical, peak resident memory 2.1 GB). `run_wordings.py` takes it with `--stream --dtype float32`.
+
+**Deviations.** The pre-registered run was not started: on this machine it does not fit the budget in either dtype, and the 4B weights were not on the machine for this attempt. A float32 run would itself be a deviation from the pre-registration, whose null, leader, reprimand and neutral tables were scored in bfloat16; scoring inert sentences in float32 against those tables mixes dtypes, and the size of that shift on 4B is not measured.
+
+**Tests.** `pytest -q`: 22 passed, 2 skipped (the two that need saved inert scores), with the new streamed-scorer test run against a local Qwen3 tokenizer; without one it is skipped.
+
 ## Reproducing the first run
 
 ```

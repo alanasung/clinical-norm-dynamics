@@ -169,6 +169,12 @@ The floor above is built from setting text, while leader and reprimand are obser
 
 No inert sentence has been scored yet. The attempt on 2026-12-29 ran on a machine with no native bfloat16 support, where a Qwen3-4B pass cost about 60 CPU-seconds instead of 2.7, so one sentence (400 passes) would have taken about 6.5 CPU-hours against a budget of 100 CPU-minutes. I stopped it after about 55 CPU-minutes, before the first group of 50 passes had finished, and kept no scores. Which way the result goes is open: on Qwen3-0.6B with the original options the inert sentences lowered checking slightly (mean -0.04), so a small F_inert is possible, but nothing has been measured on 4B.
 
+A second attempt on 2026-12-30 timed a float32 pass on the same kind of CPU, where float32 runs about four times faster than bfloat16:
+
+- **The floor verdict from the previous section is unchanged.** No inert sentence has been scored, so F_inert is undefined, and the only 4B floor under the rewritten options is still the setting-text one (F = 0.30), which the leader gap (+0.26), leader 0 (+0.22) and reprimand 0 (+0.18) all fall below.
+- A float32 Qwen3-4B pass costs about 18 to 22 CPU-seconds, so one inert sentence takes about 120 to 150 CPU-minutes and all eight about 16 to 20 CPU-hours. That did not fit this round's budget of about 120 CPU-minutes, so the run was not started.
+- A layer-streamed scorer that holds one decoder layer at a time, with scores identical to the whole model in float32, is in [`lm.py`](./src/normsim/lm.py), so memory no longer stops a float32 run. Such a run would mix dtypes with the saved bfloat16 tables, which the pre-registration does not cover. Timings are in [TECHNICAL.md](./TECHNICAL.md).
+
 **Provenance:** real local model runs, about an hour and a half of CPU for the 0.6B wording run and another 75 CPU-minutes for the 4B rerun and about 92 for the option rewrite and 96 for the 4B floor and reprimand, nothing mocked. Scores are in [`results/wordings/`](./results/wordings/) and, for the rewritten options, [`results/options/`](./results/options/), and the analysis reruns from them without a model:
 
 ```bash
