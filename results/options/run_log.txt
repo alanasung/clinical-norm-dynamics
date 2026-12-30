@@ -11,3 +11,6 @@ qwen3-4b-2507 check, 1 null prompt scored alone: exit 0 cpu_min 0.3 peak_rss_gb 
 qwen3-4b-2507 check, the 15 null prompts of one agent scored as one group: exit 0 cpu_min 1.4 peak_rss_gb 8.99
 # inert-leader observation floor, 2026-12-29 (PREREGISTRATION_4B_INERT.md)
 qwen3-4b-2507, batch 2, 2 threads, --cpu-budget 95, order inert:0..7, another 2-thread job alongside: stopped by hand at 46 of the first 50 passes, about 55 CPU-min (from ps; the watchdog was stopped with it), RSS 8.6 GB when last checked, no scores kept. This machine has no native bfloat16 (2 threads: 16 GFLOP per CPU-second in bf16, 64 in fp32), about 60 CPU-seconds per pass against 2.7 before
+# inert-leader floor, float32 timing, 2026-12-30 (no AMX or avx512_bf16; 4 cores, another job running alongside)
+notes/time_4b_layer.py, Qwen3-4B shapes with random weights, 2 threads, one group of 50 passes at padded width 183, x36 layers: float32 batch 2 22.2, batch 10 22.4, batch 25 19.2, batch 50 17.9 CPU-s per pass; bfloat16 batch 10 65.0 CPU-s per pass
+inert 0 alone in float32: about 120 to 150 CPU-min; inert 0 to 7: about 16 to 20 CPU-hours. Not started; the 4B weights were not on this machine
