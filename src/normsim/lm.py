@@ -292,6 +292,128 @@ class BatchChoiceScorer:
         return out
 
 
+def _checkpoint_index(path: str) -> dict[str, tuple[str, int, list[int], str]]:
+    import glob
+    import struct
+
+    index = {}
+    for file in sorted(glob.glob(os.path.join(path, "*.safetensors"))):
+        with open(file, "rb") as f:
+            (size,) = struct.unpack("<Q", f.read(8))
+            header = json.loads(f.read(size))
+        header.pop("__metadata__", None)
+        for name, info in header.items():
+            index[name] = (file, 8 + size + info["data_offsets"][0], info["shape"], info["dtype"])
+    return index
+
+
+class StreamedChoiceScorer(BatchChoiceScorer):
+    """BatchChoiceScorer with one decoder layer in memory at a time.
+
+    All prompts of a block go through layer 0, then layer 1, and so on, with
+    each layer's weights read from the checkpoint and cast to `dtype` just
+    before it is used. Each call into the layer is the one BatchChoiceScorer
+    makes (same prefix cache, batches, mask and positions), so the scores
+    match a model loaded whole in the same dtype.
+    """
+
+    def __init__(self, path: str, threads: int = 4, dtype: str = "float32"):
+        import torch
+        from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
+        from transformers.initialization import no_init_weights
+
+        torch.set_num_threads(threads)
+        self._torch = torch
+        self.tok = AutoTokenizer.from_pretrained(path)
+        config = AutoConfig.from_pretrained(path)
+        self.n_layers = config.num_hidden_layers
+        config.num_hidden_layers = 1
+        if getattr(config, "layer_types", None):
+            config.layer_types = config.layer_types[:1]
+        with no_init_weights():
+            self.model = AutoModelForCausalLM.from_config(config, dtype=getattr(torch, dtype)).eval()
+        self.index = _checkpoint_index(path)
+        self.final_norm = self.model.model.norm
+        self._load("model.embed_tokens.", self.model.model.embed_tokens)
+        self._load("model.norm.", self.final_norm)
+        if "lm_head.weight" in self.index:
+            self._load("lm_head.", self.model.lm_head)
+        else:
+            self.model.tie_weights()
+        self.model.model.norm = torch.nn.Identity()
+        self.letter = [self._single(l) for l in "ab"]
+        self.joined = [self._single(f"({l}") for l in "ab"]
+        self.paren = self._single("(")
+
+    def _load(self, prefix: str, module) -> None:
+        torch = self._torch
+        for name, p in module.named_parameters():
+            file, start, shape, dtype = self.index[prefix + name]
+            if dtype != "BF16" or list(p.shape) != shape:
+                raise ValueError(f"unexpected tensor {prefix + name}")
+            buf = torch.empty(shape, dtype=torch.bfloat16)
+            with open(file, "rb") as f:
+                f.seek(start)
+                f.readinto(memoryview(buf.view(torch.uint8).numpy()).cast("B"))
+            with torch.no_grad():
+                p.copy_(buf)
+
+    def score_groups(self, groups: Sequence[Sequence[str]], batch: int = 32) -> list[list[dict]]:
+        torch = self._torch
+        from transformers import DynamicCache
+
+        inner = self.model.model
+        layer = inner.layers[0]
+        plans, hidden = [], []
+        for bodies in groups:
+            ids = [self.tok(self._chat(b), add_special_tokens=False).input_ids + [self.paren] for b in bodies]
+            n = min(len(os.path.commonprefix([ids[0], i])) for i in ids)
+            n = min(n, min(map(len, ids)) - 2)
+            order = sorted(range(len(ids)), key=lambda i: len(ids[i]))
+            chunks = []
+            for s in range(0, len(order), batch):
+                idx = order[s:s + batch]
+                rest = [ids[i][n:] for i in idx]
+                last = torch.tensor([len(r) - 1 for r in rest])
+                width = int(last.max()) + 1
+                chunks.append((idx, last, torch.tensor([r + [0] * (width - len(r)) for r in rest])))
+            plans.append((len(ids), chunks))
+            with torch.inference_mode():
+                hidden.append((inner.embed_tokens(torch.tensor([ids[0][:n]])),
+                               [inner.embed_tokens(x) for _, _, x in chunks]))
+        with torch.inference_mode():
+            for i in range(self.n_layers):
+                self._load(f"model.layers.{i}.", layer)
+                for g, (head, tails) in enumerate(hidden):
+                    out = inner(inputs_embeds=head, use_cache=True)
+                    prefix = _kv(out)
+                    new_tails = []
+                    for h in tails:
+                        cache = copy.deepcopy(prefix)
+                        cache.batch_repeat_interleave(h.shape[0])
+                        new_tails.append(inner(inputs_embeds=h, past_key_values=cache, use_cache=True).last_hidden_state)
+                    hidden[g] = (out.last_hidden_state, new_tails)
+            results = []
+            for (size, chunks), (_, tails) in zip(plans, hidden):
+                out: list[Any] = [None] * size
+                for (idx, last, _), h in zip(chunks, tails):
+                    h = self.final_norm(h)
+                    rows = torch.arange(len(idx))
+                    first = torch.softmax(self.model.lm_head(h[rows, last - 1]).float(), -1)
+                    after = torch.softmax(self.model.lm_head(h[rows, last]).float(), -1)
+                    forced = after[:, self.letter]
+                    natural = first[:, self.letter] + first[:, [self.paren]] * forced
+                    if None not in self.joined:
+                        natural = natural + first[:, self.joined]
+                    for j, nat, frc in zip(idx, natural.tolist(), forced.tolist()):
+                        out[j] = {"natural": tuple(nat), "forced": tuple(frc)}
+                results.append(out)
+        return results
+
+    def score(self, bodies: Sequence[str], batch: int = 32) -> list[dict[str, tuple[float, float]]]:
+        return self.score_groups([bodies], batch)[0]
+
+
 class MockChoiceModel(ScoringModel):
     """MOCK / SIMULATED backend for tests: no language model involved.
 

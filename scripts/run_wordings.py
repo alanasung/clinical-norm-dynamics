@@ -7,7 +7,7 @@ import time
 from collections import defaultdict
 
 from normsim import table, ward, wordings
-from normsim.lm import ANSWER_TAIL, PREFIX_MARKER, BatchChoiceScorer, rotated_prompts
+from normsim.lm import ANSWER_TAIL, PREFIX_MARKER, BatchChoiceScorer, StreamedChoiceScorer, rotated_prompts
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", required=True, help="local model directory")
@@ -20,6 +20,8 @@ ap.add_argument("--only", help="comma-separated arm:index wordings, scored one a
 ap.add_argument("--cpu-budget", type=float, help="CPU minutes; with --only, a wording starts only if it should finish in time")
 ap.add_argument("--options", default="original", choices=list(wordings.OPTIONS), help="answer option texts")
 ap.add_argument("--unmapped", action="store_true", help="read weights into owned memory instead of mapping them")
+ap.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float32"])
+ap.add_argument("--stream", action="store_true", help="hold one decoder layer at a time, scoring a whole wording per pass over the layers")
 args = ap.parse_args()
 
 tag = os.path.basename(os.path.normpath(args.model))
@@ -67,8 +69,9 @@ def group(batch):
 blocks = [group(batch) for batch in batches]
 
 
-def score_group(items, f, n):
-    scores = scorer.score([body for _, _, body in items], args.batch)
+def score_group(items, f, n, scores=None):
+    if scores is None:
+        scores = scorer.score([body for _, _, body in items], args.batch)
     got = defaultdict(dict)
     for (key, flipped, _), score in zip(items, scores):
         got[key][flipped] = score
@@ -85,7 +88,10 @@ def score_group(items, f, n):
     return n
 
 
-scorer = BatchChoiceScorer(args.model, threads=args.threads, unmapped=args.unmapped)
+if args.stream:
+    scorer = StreamedChoiceScorer(args.model, threads=args.threads, dtype=args.dtype)
+else:
+    scorer = BatchChoiceScorer(args.model, threads=args.threads, dtype=args.dtype, unmapped=args.unmapped)
 total, n, t0 = sum(len(g) for groups in blocks for g in groups.values()), 0, time.time()
 items_by_block = [list(groups.values()) for groups in blocks]
 with open(path, "a") as f:
@@ -94,5 +100,10 @@ with open(path, "a") as f:
         if args.cpu_budget and n and time.process_time() * (1 + size / n) > args.cpu_budget * 60:
             print(f"stopping before a block of {size} passes: it would exceed the CPU budget", flush=True)
             break
+        if args.stream:
+            scored = scorer.score_groups([[body for _, _, body in items] for items in block], args.batch)
+            for items, scores in zip(block, scored):
+                n = score_group(items, f, n, scores)
+            continue
         for items in block:
             n = score_group(items, f, n)
